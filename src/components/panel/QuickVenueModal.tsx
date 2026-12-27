@@ -42,11 +42,13 @@ export function QuickVenueModal({
   const [ownerPin, setOwnerPin] = useState("1453");
   const [withStarterMenu, setWithStarterMenu] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || creating) return;
     setCreating(true);
+    setErrorMsg(null);
     try {
       const bundle = await createVenueQuick({
         name,
@@ -61,6 +63,12 @@ export function QuickVenueModal({
       setOwnerPin(String(Math.floor(1000 + Math.random() * 9000)));
       onCreated(bundle.venue);
       onClose();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Mekan oluşturulurken bir hata oluştu. Lütfen bağlantıyı kontrol edin."
+      );
     } finally {
       setCreating(false);
     }
@@ -195,6 +203,12 @@ export function QuickVenueModal({
             />
             Hazır örnek menü ürünleriyle başlat
           </label>
+
+          {errorMsg && (
+            <div className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+              {errorMsg}
+            </div>
+          )}
 
           <button
             type="submit"
