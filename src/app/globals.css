@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 :root {
+  --font-cormorant: "Cormorant Garamond";
+  --font-fraunces: "Fraunces";
+  --font-bricolage: "Bricolage Grotesque";
+  --font-jakarta: "Plus Jakarta Sans";
+  --font-jetbrains: "JetBrains Mono";
   --minare-bg: #f5f1e8;
   --minare-surface: #fbf9f4;
   --minare-ink: #141210;
