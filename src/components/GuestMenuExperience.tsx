@@ -256,7 +256,7 @@ export function GuestMenuExperience({
           1. FULL-BLEED EDITORIAL HERO HEADER
          ================================================================ */}
       <header className="relative overflow-hidden">
-        <div className={`relative w-full ${embedded ? "h-56" : "h-72 sm:h-80"}`}>
+        <div className={`relative w-full ${embedded ? "h-60" : "h-80 sm:h-88"}`}>
           {venue.hero_image ? (
             <img
               src={venue.hero_image}
@@ -271,15 +271,22 @@ export function GuestMenuExperience({
             className="absolute inset-0"
             style={{
               background: theme.isDark
-                ? "linear-gradient(180deg, rgba(13,12,11,0.38) 0%, rgba(13,12,11,0.58) 55%, #0D0C0B 100%)"
-                : `linear-gradient(180deg, rgba(16,12,10,0.34) 0%, rgba(16,12,10,0.45) 58%, ${theme.bg} 100%)`,
+                ? "linear-gradient(180deg, rgba(13,12,11,0.48) 0%, rgba(13,12,11,0.28) 38%, rgba(13,12,11,0.78) 76%, #0D0C0B 100%)"
+                : `linear-gradient(180deg, rgba(16,12,10,0.42) 0%, rgba(16,12,10,0.18) 38%, rgba(16,12,10,0.55) 72%, ${theme.bg} 100%)`,
             }}
           />
 
           {/* Top Bar Controls */}
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-[11px] font-medium tracking-wide text-white backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <div
+            className={`absolute inset-x-0 top-0 flex items-center justify-between px-4 ${
+              embedded ? "pt-9" : "pt-4"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/45 px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-white shadow-lg backdrop-blur-xl">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
               {tableLabel}
             </span>
 
@@ -288,7 +295,7 @@ export function GuestMenuExperience({
                 <button
                   type="button"
                   onClick={() => setWifiOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-md transition hover:bg-black/65"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl transition hover:bg-black/65 active:scale-95"
                   aria-label="Wi-Fi Bilgileri"
                 >
                   <Wifi className="h-3.5 w-3.5" />
@@ -298,7 +305,7 @@ export function GuestMenuExperience({
               <button
                 type="button"
                 onClick={() => setLang((prev) => (prev === "tr" ? "en" : "tr"))}
-                className="inline-flex items-center gap-1 rounded-full bg-black/45 px-3 py-1.5 text-[11px] font-semibold tracking-wider text-white backdrop-blur-md transition hover:bg-black/65"
+                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/45 px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-white shadow-lg backdrop-blur-xl transition hover:bg-black/65 active:scale-95"
                 aria-label="Dil Değiştir"
               >
                 <Globe className="h-3.5 w-3.5" />
@@ -383,37 +390,37 @@ export function GuestMenuExperience({
             </span>
           </div>
 
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-2">
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-3">
             {featuredItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setSelectedItem(item)}
-                className="group relative w-[76%] max-w-[280px] shrink-0 snap-start overflow-hidden border text-left transition-transform duration-300 active:scale-[0.985]"
+                className="group relative w-[78%] max-w-[290px] shrink-0 snap-start overflow-hidden border text-left shadow-[0_14px_34px_-18px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98]"
                 style={{
                   backgroundColor: theme.surface,
                   borderColor: theme.border,
                   borderRadius: theme.radiusCard,
                 }}
               >
-                <div className="relative h-36 w-full overflow-hidden">
+                <div className="relative h-40 w-full overflow-hidden">
                   <img
                     src={item.image_url || venue.hero_image}
                     alt={lang === "tr" ? item.name_tr : item.name_en || item.name_tr}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
                   <span
-                    className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-md"
+                    className="absolute left-3 top-3 rounded-full border border-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-md"
                     style={{
-                      backgroundColor: "rgba(13,12,11,0.68)",
+                      backgroundColor: "rgba(13,12,11,0.62)",
                       color: "#F4EFE6",
                     }}
                   >
                     {lang === "tr" ? "İmza Tabak" : "Signature"}
                   </span>
                   <span
-                    className="tabular-price absolute bottom-2.5 right-3 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm"
+                    className="tabular-price absolute bottom-3 right-3 rounded-full px-3 py-1 font-mono text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_rgba(0,0,0,0.35)]"
                     style={{
                       backgroundColor: theme.accent,
                       color: theme.accentInk,
@@ -423,7 +430,7 @@ export function GuestMenuExperience({
                   </span>
                 </div>
                 <div className="p-3.5">
-                  <h3 className={`${theme.displayFontClass} line-clamp-1 text-lg font-semibold leading-snug`}>
+                  <h3 className={`${theme.displayFontClass} line-clamp-1 text-[19px] font-semibold leading-snug`}>
                     {lang === "tr" ? item.name_tr : item.name_en || item.name_tr}
                   </h3>
                   <p className="mt-1 line-clamp-2 text-xs leading-relaxed" style={{ color: theme.inkMuted }}>
@@ -597,7 +604,7 @@ export function GuestMenuExperience({
                       key={item.id}
                       type="button"
                       onClick={() => setSelectedItem(item)}
-                      className={`group flex w-full items-stretch gap-3.5 border p-3 text-left transition-all active:scale-[0.99] ${
+                      className={`group flex w-full items-stretch gap-3.5 border p-3.5 text-left shadow-[0_6px_22px_-14px_rgba(0,0,0,0.28)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.985] ${
                         soldOut ? "opacity-55" : ""
                       }`}
                       style={{
@@ -660,7 +667,7 @@ export function GuestMenuExperience({
                       </div>
 
                       {item.image_url && (
-                        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl sm:h-28 sm:w-28">
+                        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl ring-1 ring-inset ring-black/10 sm:h-28 sm:w-28">
                           <img
                             src={item.image_url}
                             alt={item.name_tr}
@@ -737,7 +744,7 @@ export function GuestMenuExperience({
       </footer>
 
       {/* ================================================================
-          6. FLOATING TACTILE "GARSON ÇAĞIR" DOCK
+          6. FLOATING TACTILE "GARSON ÇAĞIR" CONCIERGE DOCK
          ================================================================ */}
       <div
         className={`${
@@ -748,30 +755,36 @@ export function GuestMenuExperience({
           type="button"
           onClick={() => {
             setCallSuccess(null);
+            setCallError(null);
             setWaiterOpen(true);
           }}
-          className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-full px-5 py-3.5 shadow-2xl transition-transform duration-200 hover:scale-[1.01] active:scale-[0.98]"
+          className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-full border border-white/25 px-4 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97]"
           style={{
             backgroundColor: theme.accent,
             color: theme.accentInk,
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.42), 0 18px 40px -10px ${theme.accent}99, 0 6px 14px rgba(0,0,0,0.28)`,
           }}
         >
-          <span className="flex items-center gap-2.5">
-            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-black/15">
-              <BellRing className="h-4 w-4" />
+          <span className="flex items-center gap-3">
+            <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-black/15">
+              <span
+                className="animate-soft-ring absolute inset-0 rounded-full border border-current"
+                aria-hidden="true"
+              />
+              <BellRing className="h-4.5 w-4.5" />
             </span>
             <span className="text-left leading-tight">
-              <span className="block text-sm font-bold tracking-tight">
+              <span className="block text-[15px] font-bold tracking-tight">
                 {lang === "tr" ? "Garson Çağır" : "Call Waiter"}
               </span>
-              <span className="block text-[11px] opacity-80">
+              <span className="block text-[11px] opacity-85">
                 {lang === "tr"
-                  ? "Sipariş, hesap veya servis için tek dokunuş"
-                  : "Order, bill, or assistance in one tap"}
+                  ? "Sipariş, hesap veya servis için dokunun"
+                  : "Order, bill, or service in one tap"}
               </span>
             </span>
           </span>
-          <span className="rounded-full bg-black/15 px-3 py-1 font-mono text-xs font-semibold">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-black/18 px-3.5 py-1.5 font-mono text-xs font-bold tracking-wide backdrop-blur-sm">
             {tableLabel}
           </span>
         </button>
@@ -787,14 +800,16 @@ export function GuestMenuExperience({
       >
         {selectedItem && (
           <div
-            className="overflow-hidden rounded-t-[28px] border sm:rounded-[28px]"
+            className="overflow-hidden rounded-t-[30px] border shadow-2xl sm:rounded-[30px]"
             style={{
               backgroundColor: theme.surface,
               color: theme.ink,
               borderColor: theme.border,
             }}
           >
-            <div className="relative h-60 w-full sm:h-64">
+            <div className="relative h-64 w-full sm:h-68">
+              {/* Mobile drag handle indicator */}
+              <div className="pointer-events-none absolute left-1/2 top-2.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-white/55 sm:hidden" />
               <img
                 src={selectedItem.image_url || venue.hero_image}
                 alt={selectedItem.name_tr}
@@ -951,13 +966,15 @@ export function GuestMenuExperience({
         ariaLabel="Garson Çağır"
       >
         <div
-          className="overflow-hidden rounded-t-[28px] border p-5 sm:rounded-[28px] sm:p-6"
+          className="overflow-hidden rounded-t-[30px] border p-5 shadow-2xl sm:rounded-[30px] sm:p-6"
           style={{
             backgroundColor: theme.surface,
             color: theme.ink,
             borderColor: theme.border,
           }}
         >
+          {/* Mobile drag handle indicator */}
+          <div className="mx-auto mb-4 h-1 w-10 rounded-full opacity-25 sm:hidden" style={{ backgroundColor: theme.ink }} />
           <div className="flex items-center justify-between">
             <div>
               <p

@@ -204,7 +204,7 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
     <>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Controls */}
-        <div className="no-print space-y-5 rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] p-5 sm:p-6 lg:col-span-6">
+        <div className="card-luxury no-print space-y-5 rounded-[26px] p-5 sm:p-6 lg:col-span-6">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9D7035]">
               Baskıya Hazır Masa Standı
@@ -322,17 +322,17 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
                 type="button"
                 onClick={handleDownloadPng}
                 disabled={downloading}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#141210] py-3 text-xs font-bold text-[#F5F1E8] transition hover:bg-[#2A2622]"
+                className="btn-luxury-dark flex flex-1 items-center justify-center gap-2 rounded-full py-3.5 text-xs font-bold"
               >
-                <Download className="h-4 w-4 text-[#C89B54]" />
+                <Download className="h-4 w-4 text-[#D7AD6A]" />
                 {downloading ? "Hazırlanıyor..." : "Bu Masayı PNG İndir (HD)"}
               </button>
               <button
                 type="button"
                 onClick={() => triggerPrint("single")}
-                className="flex items-center justify-center gap-2 rounded-full border border-[#141210]/20 bg-white px-5 py-3 text-xs font-bold text-[#141210] transition hover:border-[#141210]"
+                className="btn-luxury-soft flex items-center justify-center gap-2 rounded-full px-5 py-3.5 text-xs font-bold"
               >
-                <Printer className="h-4 w-4" />
+                <Printer className="h-4 w-4 text-[#9D7035]" />
                 Tek Kart Yazdır
               </button>
             </div>
@@ -340,7 +340,7 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
             <button
               type="button"
               onClick={() => triggerPrint("batch")}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-[#B08448] bg-[#B08448]/12 py-3 text-xs font-bold text-[#7A5422] transition hover:bg-[#B08448]/22"
+              className="btn-luxury-brass flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-xs font-bold"
             >
               <Layers className="h-4 w-4" />
               Tüm Masaları Toplu PDF / Yazdır (Masa 01 –{" "}

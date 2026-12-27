@@ -69,17 +69,17 @@ export default function HomePage() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/panel?new=1"
-              className="hidden items-center gap-1.5 rounded-full border border-[#141210]/20 px-4 py-2 text-xs font-semibold transition hover:border-[#141210] sm:inline-flex"
+              className="btn-luxury-soft hidden items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold sm:inline-flex"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5 text-[#9D7035]" />
               30 sn&apos;de Mekan Kur
             </Link>
             <Link
               href="/panel"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#141210] px-4 py-2 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#2A2622]"
+              className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4.5 py-2 text-xs font-semibold"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#C89B54]" />
-              Panel
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#D7AD6A]" />
+              İşletme Paneli
             </Link>
           </div>
         </div>
@@ -130,14 +130,12 @@ export default function HomePage() {
                       key={v.id}
                       type="button"
                       onClick={() => setSelectedSlug(v.slug)}
-                      className={`group flex items-center gap-2.5 rounded-full border px-4 py-2.5 text-left text-xs font-semibold transition-all ${
-                        active
-                          ? "border-[#141210] bg-[#141210] text-[#F5F1E8] shadow-md"
-                          : "border-[#141210]/15 bg-[#FBF9F4] text-[#141210] hover:border-[#141210]/45"
+                      className={`group flex items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-xs font-semibold ${
+                        active ? "btn-luxury-dark" : "btn-luxury-soft"
                       }`}
                     >
                       <span
-                        className="h-3 w-3 rounded-full border border-black/15"
+                        className="h-3 w-3 rounded-full ring-1 ring-black/15"
                         style={{ backgroundColor: t.accent }}
                       />
                       <span>{v.name}</span>
@@ -148,11 +146,11 @@ export default function HomePage() {
             </div>
 
             {/* Live Scannable Pitch QR Box */}
-            <div className="mt-8 flex flex-col gap-5 rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] p-5 sm:flex-row sm:items-center">
-              <div className="shrink-0 self-start rounded-2xl border border-[#141210]/10 bg-white p-3 shadow-sm sm:self-center">
+            <div className="card-luxury mt-8 flex flex-col gap-5 rounded-[28px] p-5 sm:flex-row sm:items-center sm:p-6">
+              <div className="shrink-0 self-start rounded-2xl border border-[#141210]/10 bg-white p-3.5 shadow-[0_10px_28px_-12px_rgba(20,18,16,0.22)] sm:self-center">
                 <QrCodeCanvas
                   value={activeMenuUrl}
-                  size={124}
+                  size={128}
                   fgColor="#141210"
                   bgColor="#FFFFFF"
                 />
@@ -173,14 +171,14 @@ export default function HomePage() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Link
                     href={`/m/${selectedSlug}?masa=07`}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#141210] px-4 py-2 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#2B2622]"
+                    className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4.5 py-2.5 text-xs font-semibold"
                   >
                     Menüyü Tam Ekran Aç
-                    <ArrowUpRight className="h-3.5 w-3.5" />
+                    <ArrowUpRight className="h-3.5 w-3.5 text-[#D7AD6A]" />
                   </Link>
                   <Link
                     href={`/panel?venue=${encodeURIComponent(selectedSlug)}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#141210]/20 px-4 py-2 text-xs font-semibold text-[#141210] transition hover:border-[#141210]"
+                    className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold"
                   >
                     Panelden Fiyat Güncelle
                   </Link>
@@ -231,18 +229,33 @@ export default function HomePage() {
                 </span>
               </div>
 
-              {/* Sculpted Phone Bezel */}
-              <div className="relative rounded-[44px] border-[8px] border-[#1B1917] bg-[#0D0C0B] shadow-[0_32px_90px_-24px_rgba(20,18,16,0.45)]">
-                {/* Speaker pill */}
-                <div className="pointer-events-none absolute left-1/2 top-2.5 z-30 h-5 w-24 -translate-x-1/2 rounded-full bg-black/90" />
+              {/* Sculpted Titanium-Obsidian Phone Bezel */}
+              <div className="relative">
+                {/* Ambient warm floor reflection */}
+                <div
+                  className="pointer-events-none absolute -inset-4 -z-10 rounded-[56px] opacity-55 blur-2xl"
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 60%, rgba(176,132,72,0.34), rgba(20,18,16,0.16) 62%, transparent 80%)",
+                  }}
+                />
+                {/* Machined side buttons */}
+                <div className="pointer-events-none absolute -left-[3px] top-28 h-10 w-[3px] rounded-l bg-[#2E2A26]" />
+                <div className="pointer-events-none absolute -left-[3px] top-42 h-14 w-[3px] rounded-l bg-[#2E2A26]" />
+                <div className="pointer-events-none absolute -right-[3px] top-36 h-16 w-[3px] rounded-r bg-[#2E2A26]" />
 
-                <div className="h-[720px] overflow-y-auto rounded-[36px] no-scrollbar">
-                  <GuestMenuExperience
-                    key={selectedSlug}
-                    slug={selectedSlug}
-                    tableParam="07"
-                    embedded
-                  />
+                <div className="relative rounded-[48px] border-[9px] border-[#1A1816] bg-[#0D0C0B] ring-1 ring-white/15 shadow-[0_38px_100px_-24px_rgba(20,18,16,0.58),0_0_0_1px_rgba(200,155,84,0.22)]">
+                  {/* Dynamic Island pill */}
+                  <div className="pointer-events-none absolute left-1/2 top-2.5 z-30 h-5 w-24 -translate-x-1/2 rounded-full bg-black shadow-inner ring-1 ring-white/10" />
+
+                  <div className="no-scrollbar h-[720px] overflow-y-auto rounded-[39px]">
+                    <GuestMenuExperience
+                      key={selectedSlug}
+                      slug={selectedSlug}
+                      tableParam="07"
+                      embedded
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -366,9 +379,9 @@ export default function HomePage() {
           </div>
           <Link
             href="/panel?new=1"
-            className="inline-flex items-center gap-2 self-start rounded-full bg-[#141210] px-5 py-3 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#2C2722]"
+            className="btn-luxury-dark inline-flex items-center gap-2 self-start rounded-full px-5 py-3 text-xs font-semibold"
           >
-            <Plus className="h-4 w-4 text-[#C89B54]" />
+            <Plus className="h-4 w-4 text-[#D7AD6A]" />
             Ziyaret Ettiğiniz Mekanı 30 sn&apos;de Ekleyin
           </Link>
         </div>
@@ -379,7 +392,7 @@ export default function HomePage() {
             return (
               <article
                 key={v.id}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] transition-all hover:-translate-y-1 hover:shadow-xl"
+                className="card-luxury card-luxury-interactive group flex flex-col overflow-hidden rounded-[28px]"
               >
                 <div className="relative h-52 overflow-hidden">
                   <img
@@ -419,14 +432,14 @@ export default function HomePage() {
                   <div className="mt-5 flex gap-2">
                     <Link
                       href={`/m/${v.slug}?masa=01`}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#141210] py-2.5 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#2B2622]"
+                      className="btn-luxury-dark flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold"
                     >
                       Menüyü Aç
-                      <ArrowUpRight className="h-3.5 w-3.5" />
+                      <ArrowUpRight className="h-3.5 w-3.5 text-[#D7AD6A]" />
                     </Link>
                     <Link
                       href={`/panel?venue=${encodeURIComponent(v.slug)}`}
-                      className="flex items-center justify-center rounded-full border border-[#141210]/20 px-4 py-2.5 text-xs font-semibold text-[#141210] transition hover:border-[#141210]"
+                      className="btn-luxury-soft flex items-center justify-center rounded-full px-4 py-2.5 text-xs font-semibold"
                     >
                       Yönet
                     </Link>

@@ -223,18 +223,18 @@ export default function ClientOwnerPortalPage({
             <Link
               href={`/m/${bundle.venue.slug}?masa=01`}
               target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#141210] px-3.5 py-2 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#2B2622]"
+              className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
             >
               <span className="hidden sm:inline">Menümüzü Gör</span>
               <span className="sm:hidden">Menü</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#C89B54]" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-[#D7AD6A]" />
             </Link>
 
             <button
               type="button"
               onClick={handleLock}
               title="Paneli Kilitle"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#141210]/18 bg-white px-3 py-2 text-xs font-semibold text-[#686056] transition hover:border-[#141210] hover:text-[#141210]"
+              className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-[#5C544B]"
             >
               <Lock className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Kilitle</span>
@@ -243,7 +243,7 @@ export default function ClientOwnerPortalPage({
         </div>
 
         {/* Desktop / Tablet Top Tab Pills */}
-        <div className="mx-auto hidden max-w-5xl px-6 pb-3 sm:block">
+        <div className="mx-auto hidden max-w-5xl px-6 pb-3.5 sm:block">
           <nav aria-label="İşletme Sekmeleri" className="flex gap-2">
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -253,18 +253,16 @@ export default function ClientOwnerPortalPage({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
-                    active
-                      ? "border-[#141210] bg-[#141210] text-[#F5F1E8] shadow-sm"
-                      : "border-[#141210]/12 bg-[#FBF9F4] text-[#5C544B] hover:border-[#141210]/35 hover:text-[#141210]"
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold ${
+                    active ? "btn-luxury-dark" : "btn-luxury-soft text-[#5C544B]"
                   }`}
                 >
                   <Icon
-                    className={`h-3.5 w-3.5 ${active ? "text-[#C89B54]" : ""}`}
+                    className={`h-3.5 w-3.5 ${active ? "text-[#D7AD6A]" : "text-[#8A7E70]"}`}
                   />
                   {tab.label}
                   {tab.badge ? (
-                    <span className="rounded-full bg-[#C89B54] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141210]">
+                    <span className="rounded-full bg-[#D7AD6A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141210]">
                       {tab.badge}
                     </span>
                   ) : null}
@@ -345,12 +343,12 @@ export default function ClientOwnerPortalPage({
         )}
       </main>
 
-      {/* Mobile Native-Style Bottom Tab Navigation */}
-      <nav
-        aria-label="Mobil Alt Menü"
-        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#141210]/12 bg-[#FBF9F4]/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
-      >
-        <div className="grid grid-cols-5">
+      {/* Floating Glassmorphic Mobile Bottom Dock */}
+      <div className="no-print pointer-events-none fixed inset-x-0 bottom-3 z-30 px-3 pb-[env(safe-area-inset-bottom)] sm:hidden">
+        <nav
+          aria-label="Mobil Alt Menü"
+          className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 rounded-[24px] border border-[#141210]/12 bg-[#141210]/94 p-1.5 text-[#A59B8C] shadow-[0_20px_50px_-12px_rgba(20,18,16,0.65)] backdrop-blur-2xl"
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -359,19 +357,18 @@ export default function ClientOwnerPortalPage({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-semibold transition ${
-                  active ? "text-[#141210]" : "text-[#7A7065]"
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-[18px] py-2 text-[10px] font-semibold transition-all active:scale-95 ${
+                  active
+                    ? "bg-white/12 text-[#F7F3EA]"
+                    : "text-[#A59B8C] hover:text-white"
                 }`}
               >
-                {active && (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#B08448]" />
-                )}
                 <span className="relative">
                   <Icon
-                    className={`h-5 w-5 ${active ? "text-[#9D7035]" : ""}`}
+                    className={`h-4.5 w-4.5 ${active ? "text-[#D7AD6A]" : ""}`}
                   />
                   {tab.badge ? (
-                    <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9381E] px-1 font-mono text-[9px] font-bold text-white">
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9381E] px-1 font-mono text-[9px] font-bold text-white shadow">
                       {tab.badge}
                     </span>
                   ) : null}
@@ -380,8 +377,8 @@ export default function ClientOwnerPortalPage({
               </button>
             );
           })}
-        </div>
-      </nav>
+        </nav>
+      </div>
     </div>
   );
 }

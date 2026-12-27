@@ -162,32 +162,102 @@ function PanelInner() {
   ];
 
   return (
-    <div className="minare-grain min-h-dvh bg-[#F5F1E8] pb-24 text-[#141210] sm:pb-16">
-      {/* Top Master Agency Studio Bar */}
-      <header className="no-print sticky top-0 z-30 border-b border-[#141210]/12 bg-[#F5F1E8]/92 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link href="/" aria-label="MİNARE Ana Sayfa">
-              <MinareLogo />
-            </Link>
-            <span className="hidden h-5 w-px bg-[#141210]/15 sm:block" />
-            <span className="hidden items-center gap-1.5 rounded-full border border-[#141210]/12 bg-[#FBF9F4] px-3 py-1 text-[11px] font-medium text-[#686056] lg:inline-flex">
-              <Database className="h-3 w-3 text-[#9D7035]" />
-              {backendMode === "supabase"
-                ? "Ajans Paneli · Supabase Canlı"
-                : "Ajans Paneli · Demo Modu"}
-            </span>
+    <div className="minare-grain min-h-dvh pb-28 text-[#141210] sm:pb-16">
+      {/* Top Master Agency Studio Bar — Clean 2-row Mobile / Single-row Desktop */}
+      <header className="no-print sticky top-0 z-30 border-b border-[#141210]/10 bg-[#F5F1E8]/88 backdrop-blur-2xl">
+        <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3">
+              <Link href="/" aria-label="MİNARE Ana Sayfa">
+                <MinareLogo />
+              </Link>
+              <span className="hidden h-5 w-px bg-[#141210]/15 lg:block" />
+              <span className="hidden items-center gap-1.5 rounded-full border border-[#141210]/10 bg-white/80 px-3 py-1 text-[11px] font-medium text-[#686056] shadow-xs lg:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <Database className="h-3 w-3 text-[#9D7035]" />
+                {backendMode === "supabase"
+                  ? "Supabase Canlı"
+                  : "Demo Modu"}
+              </span>
+            </div>
+
+            {/* Desktop inline switcher + actions */}
+            <div className="hidden items-center gap-2 sm:flex">
+              <select
+                aria-label="Aktif işletme seç"
+                value={selectedSlug}
+                onChange={(e) => setSelectedSlug(e.target.value)}
+                className="btn-luxury-soft max-w-[220px] cursor-pointer truncate rounded-full px-4 py-2 text-xs font-bold outline-none"
+              >
+                {venues.map((v) => (
+                  <option key={v.id} value={v.slug}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => setQuickCreateOpen(true)}
+                className="btn-luxury-brass inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Yeni Mekan
+              </button>
+
+              {bundle && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setHandoffOpen(true)}
+                    className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
+                  >
+                    <Send className="h-3.5 w-3.5 text-[#9D7035]" />
+                    Teslim Et
+                  </button>
+
+                  <Link
+                    href={`/m/${bundle.venue.slug}?masa=07`}
+                    target="_blank"
+                    className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                  >
+                    Canlı Menü
+                    <ArrowUpRight className="h-3.5 w-3.5 text-[#D7AD6A]" />
+                  </Link>
+                </>
+              )}
+            </div>
+
+            {/* Mobile right actions (Row 1 — never wraps awkwardly) */}
+            {bundle && (
+              <div className="flex items-center gap-1.5 sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => setHandoffOpen(true)}
+                  className="btn-luxury-soft inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold"
+                >
+                  <Send className="h-3 w-3 text-[#9D7035]" />
+                  Teslim Et
+                </button>
+                <Link
+                  href={`/m/${bundle.venue.slug}?masa=07`}
+                  target="_blank"
+                  className="btn-luxury-dark inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  Menü
+                  <ArrowUpRight className="h-3 w-3 text-[#D7AD6A]" />
+                </Link>
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Venue Switcher */}
+          {/* Mobile Row 2: Unified Venue Selector + Burnished Brass "+ Yeni" */}
+          <div className="mt-2.5 flex items-center gap-2 sm:hidden">
             <select
               aria-label="Aktif işletme seç"
               value={selectedSlug}
-              onChange={(e) => {
-                setSelectedSlug(e.target.value);
-              }}
-              className="max-w-[165px] truncate rounded-full border border-[#141210]/20 bg-white px-3.5 py-2 text-xs font-bold outline-none sm:max-w-[220px]"
+              onChange={(e) => setSelectedSlug(e.target.value)}
+              className="btn-luxury-soft min-w-0 flex-1 truncate rounded-full px-3.5 py-2 text-xs font-bold outline-none"
             >
               {venues.map((v) => (
                 <option key={v.id} value={v.slug}>
@@ -195,44 +265,19 @@ function PanelInner() {
                 </option>
               ))}
             </select>
-
             <button
               type="button"
               onClick={() => setQuickCreateOpen(true)}
-              className="inline-flex items-center gap-1 rounded-full border border-[#B08448] bg-[#B08448]/12 px-3.5 py-2 text-xs font-bold text-[#7A5422] transition hover:bg-[#B08448]/22"
+              className="btn-luxury-brass inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-xs font-bold"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Yeni Mekan</span>
+              Yeni Mekan
             </button>
-
-            {bundle && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setHandoffOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#141210]/20 bg-white px-3.5 py-2 text-xs font-bold text-[#141210] transition hover:border-[#141210]"
-                >
-                  <Send className="h-3.5 w-3.5 text-[#9D7035]" />
-                  <span className="hidden md:inline">Müşteriye Teslim Et</span>
-                  <span className="md:hidden">Teslim Et</span>
-                </button>
-
-                <Link
-                  href={`/m/${bundle.venue.slug}?masa=07`}
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#141210] px-3.5 py-2 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#2B2622]"
-                >
-                  <span className="hidden sm:inline">Canlı Menü</span>
-                  <span className="sm:hidden">Menü</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[#C89B54]" />
-                </Link>
-              </>
-            )}
           </div>
         </div>
 
         {/* Desktop Navigation Pill Strip */}
-        <div className="mx-auto hidden max-w-6xl px-6 pb-3 sm:block">
+        <div className="mx-auto hidden max-w-6xl px-6 pb-3.5 sm:block">
           <nav
             aria-label="Panel Sekmeleri"
             className="no-scrollbar flex gap-2 overflow-x-auto"
@@ -245,18 +290,16 @@ function PanelInner() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
-                    active
-                      ? "border-[#141210] bg-[#141210] text-[#F5F1E8] shadow-sm"
-                      : "border-[#141210]/12 bg-[#FBF9F4] text-[#5C544B] hover:border-[#141210]/35 hover:text-[#141210]"
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold ${
+                    active ? "btn-luxury-dark" : "btn-luxury-soft text-[#5C544B]"
                   }`}
                 >
                   <Icon
-                    className={`h-3.5 w-3.5 ${active ? "text-[#C89B54]" : ""}`}
+                    className={`h-3.5 w-3.5 ${active ? "text-[#D7AD6A]" : "text-[#8A7E70]"}`}
                   />
                   {tab.label}
                   {tab.badge ? (
-                    <span className="rounded-full bg-[#C89B54] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141210]">
+                    <span className="rounded-full bg-[#D7AD6A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141210]">
                       {tab.badge}
                     </span>
                   ) : null}
@@ -323,12 +366,12 @@ function PanelInner() {
         )}
       </main>
 
-      {/* Mobile Bottom Tab Bar */}
-      <nav
-        aria-label="Mobil Panel Menüsü"
-        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#141210]/12 bg-[#FBF9F4]/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
-      >
-        <div className="grid grid-cols-5">
+      {/* Floating Glassmorphic Mobile Bottom Dock */}
+      <div className="no-print pointer-events-none fixed inset-x-0 bottom-3 z-30 px-3 pb-[env(safe-area-inset-bottom)] sm:hidden">
+        <nav
+          aria-label="Mobil Panel Menüsü"
+          className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 rounded-[24px] border border-[#141210]/12 bg-[#141210]/94 p-1.5 text-[#A59B8C] shadow-[0_20px_50px_-12px_rgba(20,18,16,0.65)] backdrop-blur-2xl"
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -337,19 +380,18 @@ function PanelInner() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-semibold transition ${
-                  active ? "text-[#141210]" : "text-[#7A7065]"
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-[18px] py-2 text-[10px] font-semibold transition-all active:scale-95 ${
+                  active
+                    ? "bg-white/12 text-[#F7F3EA]"
+                    : "text-[#A59B8C] hover:text-white"
                 }`}
               >
-                {active && (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#B08448]" />
-                )}
                 <span className="relative">
                   <Icon
-                    className={`h-5 w-5 ${active ? "text-[#9D7035]" : ""}`}
+                    className={`h-4.5 w-4.5 ${active ? "text-[#D7AD6A]" : ""}`}
                   />
                   {tab.badge ? (
-                    <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9381E] px-1 font-mono text-[9px] font-bold text-white">
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9381E] px-1 font-mono text-[9px] font-bold text-white shadow">
                       {tab.badge}
                     </span>
                   ) : null}
@@ -358,8 +400,8 @@ function PanelInner() {
               </button>
             );
           })}
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       <QuickVenueModal
         open={quickCreateOpen}

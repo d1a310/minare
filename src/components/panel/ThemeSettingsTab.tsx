@@ -163,7 +163,7 @@ export function ThemeSettingsTab({
       </div>
 
       {/* 1-Click Theme Switcher */}
-      <div className="rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] p-5 sm:p-6">
+      <div className="card-luxury rounded-[26px] p-5 sm:p-6">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9D7035]">
           Tek Tıkla Görsel Kimlik
         </p>
@@ -224,7 +224,7 @@ export function ThemeSettingsTab({
       {/* Venue Information Form */}
       <form
         onSubmit={handleSave}
-        className="rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] p-5 sm:p-6"
+        className="card-luxury rounded-[26px] p-5 sm:p-6"
       >
         <div className="flex items-center justify-between">
           <div>
@@ -385,9 +385,9 @@ export function ThemeSettingsTab({
         <button
           type="submit"
           disabled={saving}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#141210] px-6 py-3 text-xs font-bold text-[#F5F1E8] transition hover:bg-[#2A2622]"
+          className="btn-luxury-dark mt-6 inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-bold"
         >
-          <Save className="h-4 w-4 text-[#C89B54]" />
+          <Save className="h-4 w-4 text-[#D7AD6A]" />
           {saving ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}
         </button>
       </form>

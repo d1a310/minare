@@ -79,7 +79,7 @@ export function BulkPriceTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] p-5 sm:p-6">
+      <div className="card-luxury rounded-[26px] p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9D7035]">
@@ -246,9 +246,9 @@ export function BulkPriceTab({
           type="button"
           onClick={handleApply}
           disabled={applying || previewRows.length === 0}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#141210] py-3.5 text-sm font-bold text-[#F5F1E8] transition hover:bg-[#2B2622] active:scale-[0.99] disabled:opacity-50"
+          className="btn-luxury-dark mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold disabled:opacity-50"
         >
-          <Percent className="h-4 w-4 text-[#C89B54]" />
+          <Percent className="h-4 w-4 text-[#D7AD6A]" />
           {applying
             ? "Fiyatlar Güncelleniyor..."
             : `${previewRows.length} Ürüne ${percent >= 0 ? `+${percent}%` : `${percent}%`} Uygula`}

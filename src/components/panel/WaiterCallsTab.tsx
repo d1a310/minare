@@ -127,15 +127,15 @@ export function WaiterCallsTab({
   return (
     <div className="space-y-6">
       {/* Header Controls */}
-      <div className="flex flex-col justify-between gap-3 rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] p-5 sm:flex-row sm:items-center">
+      <div className="card-luxury flex flex-col justify-between gap-4 rounded-[26px] p-5 sm:flex-row sm:items-center sm:p-6">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9D7035]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9D7035]">
             Canlı Masa Servisi
           </p>
-          <h2 className="font-serif-editorial mt-1 text-2xl font-semibold">
+          <h2 className="font-serif-editorial mt-1 text-2xl font-semibold sm:text-3xl">
             Aktif Garson Çağrıları ({pending.length})
           </h2>
-          <p className="mt-0.5 text-xs text-[#686056]">
+          <p className="mt-1 text-xs leading-relaxed text-[#686056]">
             Misafir QR menüden &ldquo;Garson Çağır&rdquo; butonuna bastığında
             anında buraya düşer. Telefonda zil sesini aktif etmek için bir kez
             &ldquo;Sesi Test Et&rdquo;e dokunun.
@@ -146,14 +146,14 @@ export function WaiterCallsTab({
           <button
             type="button"
             onClick={handleToggleSoundClick}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold ${
               soundEnabled
-                ? "border-[#141210] bg-[#141210] text-[#F5F1E8]"
-                : "border-[#141210]/20 bg-white text-[#686056]"
+                ? "btn-luxury-dark"
+                : "btn-luxury-soft text-[#686056]"
             }`}
           >
             {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-[#C89B54]" />
+              <Volume2 className="h-3.5 w-3.5 text-[#D7AD6A]" />
             ) : (
               <VolumeX className="h-3.5 w-3.5" />
             )}
@@ -163,7 +163,7 @@ export function WaiterCallsTab({
           <button
             type="button"
             onClick={handleTestBellOnly}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#141210]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[#141210] transition hover:border-[#141210]"
+            className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold"
           >
             <BellRing className="h-3.5 w-3.5 text-[#9D7035]" />
             Sesi Test Et
@@ -173,7 +173,7 @@ export function WaiterCallsTab({
             type="button"
             onClick={handleTestCall}
             disabled={sendingTest}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#B08448]/50 bg-[#B08448]/10 px-3.5 py-2 text-xs font-semibold text-[#7A5422] transition hover:bg-[#B08448]/20 disabled:opacity-60"
+            className="btn-luxury-brass inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5" />
             {sendingTest ? "Gönderiliyor..." : "Test Çağrısı"}
@@ -240,9 +240,9 @@ export function WaiterCallsTab({
                   type="button"
                   onClick={() => handleResolve(call.id)}
                   disabled={resolvingId === call.id}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#141210] py-2.5 text-xs font-bold text-[#F5F1E8] transition hover:bg-emerald-800 active:scale-[0.98]"
+                  className="btn-luxury-dark mt-4 flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold"
                 >
-                  <Check className="h-4 w-4" />
+                  <Check className="h-4 w-4 text-[#D7AD6A]" />
                   {resolvingId === call.id
                     ? "Tamamlanıyor..."
                     : "İlgilenildi · Tamamla"}

@@ -224,7 +224,7 @@ export function MenuManagerTab({
   return (
     <div className="space-y-5">
       {/* Action Header */}
-      <div className="flex flex-col justify-between gap-3 rounded-3xl border border-[#141210]/12 bg-[#FBF9F4] p-5 sm:flex-row sm:items-center">
+      <div className="card-luxury flex flex-col justify-between gap-3 rounded-[26px] p-5 sm:flex-row sm:items-center sm:p-6">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9D7035]">
             Anlık Fiyat, Fotoğraf &amp; Stok Kontrolü
@@ -247,18 +247,18 @@ export function MenuManagerTab({
               setCatEn("");
               setAddingCat((v) => !v);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#141210]/20 bg-white px-4 py-2 text-xs font-semibold text-[#141210] transition hover:border-[#141210]"
+            className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 text-[#9D7035]" />
             Kategori Ekle
           </button>
           <button
             type="button"
             onClick={openNewItem}
             disabled={categories.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#141210] px-4 py-2 text-xs font-semibold text-[#F5F1E8] transition hover:bg-[#2B2622] disabled:opacity-50"
+            className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4.5 py-2.5 text-xs font-semibold disabled:opacity-50"
           >
-            <Plus className="h-3.5 w-3.5 text-[#C89B54]" />
+            <Plus className="h-3.5 w-3.5 text-[#D7AD6A]" />
             Yeni Ürün Ekle
           </button>
         </div>
