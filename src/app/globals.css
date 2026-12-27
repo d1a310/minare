@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+:root {
+  --minare-bg: #f5f1e8;
+  --minare-surface: #fbf9f4;
+  --minare-ink: #141210;
+  --minare-muted: #686056;
+  --minare-brass: #b08448;
+  --minare-line: rgba(20, 18, 16, 0.12);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--minare-bg);
+  color: var(--minare-ink);
+}
+
+body {
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+/* Expressive display font classes per venue archetype */
+.font-serif-editorial {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+.font-serif-warm {
+  font-family: var(--font-fraunces), Georgia, serif;
+}
+
+.font-grotesk-display {
+  font-family: var(--font-bricolage), var(--font-jakarta), sans-serif;
+}
+
+.tabular-price {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural paper grain */
+.minare-grain {
+  background-image: radial-gradient(
+      rgba(20, 18, 16, 0.035) 1px,
+      transparent 0
+    );
+  background-size: 20px 20px;
+}
+
+/* Hide scrollbars cleanly for tactile horizontal chip scrollers */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================================
+   MODERN WEB GUIDANCE: Native <dialog> Top-Layer Bottom Sheet & Scroll Contain
+   ============================================================================ */
+dialog.minare-sheet:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.minare-sheet::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(10, 9, 8, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.minare-sheet {
+  margin: auto 0 0 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  border: none;
+  background: transparent;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.32s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (min-width: 640px) {
+  dialog.minare-sheet {
+    margin: auto;
+    max-width: 520px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.minare-sheet {
+    transform: translateY(28px) scale(0.985);
+  }
+}
+
+dialog.minare-sheet[open]:not([data-closing]) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(28px) scale(0.985);
+    }
+  }
+}
+
+dialog.minare-sheet[open]:not([data-closing])::backdrop {
+  background-color: rgba(10, 9, 8, 0.62);
+  backdrop-filter: blur(6px);
+
+  @starting-style {
+    background-color: rgba(10, 9, 8, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.minare-sheet,
+  dialog.minare-sheet::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Print layout for QR Studio Table Tent Cards */
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    margin: 0 auto !important;
+  }
+}

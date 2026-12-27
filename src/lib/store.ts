@@ -1,0 +1,673 @@
+import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
+import {
+  SEED_BUNDLES,
+  buildStarterTemplateForConcept,
+  defaultThemeForConcept,
+  slugifyVenueName,
+} from "./seed-data";
+import type {
+  BulkPriceResult,
+  Category,
+  MenuItem,
+  Venue,
+  VenueBundle,
+  VenueConcept,
+  VenueThemeId,
+  WaiterCall,
+  WaiterRequestType,
+} from "./types";
+
+const STORAGE_KEY = "minare_store_v1";
+const CHANNEL_NAME = "minare_realtime_v1";
+
+interface LocalStoreShape {
+  bundles: VenueBundle[];
+}
+
+function getBroadcastChannel(): BroadcastChannel | null {
+  if (typeof window === "undefined" || !("BroadcastChannel" in window)) return null;
+  return new BroadcastChannel(CHANNEL_NAME);
+}
+
+function notifyLocalChange(venueSlug?: string) {
+  const ch = getBroadcastChannel();
+  if (ch) {
+    ch.postMessage({ type: "sync", venueSlug, ts: Date.now() });
+    ch.close();
+  }
+}
+
+function readLocalStore(): LocalStoreShape {
+  if (typeof window === "undefined") {
+    return { bundles: structuredClone(SEED_BUNDLES) };
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const initial = { bundles: structuredClone(SEED_BUNDLES) };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      return initial;
+    }
+    const parsed = JSON.parse(raw) as LocalStoreShape;
+    if (!Array.isArray(parsed.bundles) || parsed.bundles.length === 0) {
+      const initial = { bundles: structuredClone(SEED_BUNDLES) };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      return initial;
+    }
+    return parsed;
+  } catch {
+    return { bundles: structuredClone(SEED_BUNDLES) };
+  }
+}
+
+function writeLocalStore(data: LocalStoreShape, venueSlug?: string) {
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    notifyLocalChange(venueSlug);
+  }
+}
+
+let seededPromise: Promise<void> | null = null;
+
+async function ensureSeededInSupabase(): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) return;
+  if (seededPromise) return seededPromise;
+
+  seededPromise = (async () => {
+    const { count, error } = await sb
+      .from("venues")
+      .select("id", { count: "exact", head: true });
+    if (error || (count ?? 0) > 0) return;
+
+    for (const bundle of SEED_BUNDLES) {
+      const { error: vErr } = await sb.from("venues").insert(bundle.venue);
+      if (vErr) continue;
+      if (bundle.categories.length) {
+        await sb.from("categories").insert(bundle.categories);
+      }
+      if (bundle.items.length) {
+        // Insert without pairing_item_id first to satisfy FK ordering, then update pairings
+        const cleanItems = bundle.items.map((it) => ({
+          ...it,
+          pairing_item_id: null,
+        }));
+        await sb.from("menu_items").insert(cleanItems);
+        for (const it of bundle.items) {
+          if (it.pairing_item_id) {
+            await sb
+              .from("menu_items")
+              .update({ pairing_item_id: it.pairing_item_id })
+              .eq("id", it.id);
+          }
+        }
+      }
+      if (bundle.waiterCalls.length) {
+        await sb.from("waiter_calls").insert(bundle.waiterCalls);
+      }
+    }
+  })();
+
+  return seededPromise;
+}
+
+export function getBackendMode(): "supabase" | "demo" {
+  return isSupabaseConfigured() ? "supabase" : "demo";
+}
+
+export async function listVenues(): Promise<Venue[]> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    await ensureSeededInSupabase();
+    const { data, error } = await sb
+      .from("venues")
+      .select("*")
+      .order("created_at", { ascending: true });
+    if (!error && data && data.length > 0) {
+      return data as Venue[];
+    }
+  }
+  return readLocalStore().bundles.map((b) => b.venue);
+}
+
+export async function getVenueBundleBySlug(slug: string): Promise<VenueBundle | null> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    await ensureSeededInSupabase();
+    const { data: venue, error } = await sb
+      .from("venues")
+      .select("*")
+      .eq("slug", slug)
+      .maybeSingle();
+
+    if (!error && venue) {
+      const [catsRes, itemsRes, callsRes] = await Promise.all([
+        sb
+          .from("categories")
+          .select("*")
+          .eq("venue_id", venue.id)
+          .order("sort_order", { ascending: true }),
+        sb
+          .from("menu_items")
+          .select("*")
+          .eq("venue_id", venue.id)
+          .order("sort_order", { ascending: true }),
+        sb
+          .from("waiter_calls")
+          .select("*")
+          .eq("venue_id", venue.id)
+          .order("created_at", { ascending: false })
+          .limit(40),
+      ]);
+
+      return {
+        venue: venue as Venue,
+        categories: (catsRes.data || []) as Category[],
+        items: ((itemsRes.data || []) as MenuItem[]).map((it) => ({
+          ...it,
+          price: Number(it.price),
+          tags: it.tags || [],
+          allergens: it.allergens || [],
+        })),
+        waiterCalls: (callsRes.data || []) as WaiterCall[],
+      };
+    }
+  }
+
+  const local = readLocalStore();
+  return local.bundles.find((b) => b.venue.slug === slug) || null;
+}
+
+export async function createVenueQuick(input: {
+  name: string;
+  subtitle: string;
+  concept: VenueConcept;
+  theme?: VenueThemeId;
+  address?: string;
+  phone?: string;
+  wifi_name?: string;
+  wifi_password?: string;
+  table_count?: number;
+  owner_pin?: string;
+  withStarterMenu?: boolean;
+}): Promise<VenueBundle> {
+  const id = crypto.randomUUID();
+  const baseSlug = slugifyVenueName(input.name);
+  const existing = await listVenues();
+  const slugTaken = existing.some((v) => v.slug === baseSlug);
+  const slug = slugTaken ? `${baseSlug}-${Math.floor(100 + Math.random() * 899)}` : baseSlug;
+  const theme = input.theme || defaultThemeForConcept(input.concept);
+
+  const heroByConcept: Record<VenueConcept, string> = {
+    restaurant: "/images/sira-hero.jpg",
+    cafe: "/images/nora-hero.jpg",
+    bistro: "/images/fume-hero.jpg",
+  };
+
+  const cleanPin = (input.owner_pin || "1234").replace(/\D/g, "").slice(0, 6) || "1234";
+
+  const venue: Venue = {
+    id,
+    slug,
+    name: input.name.trim(),
+    subtitle: input.subtitle.trim() || "Özenle Hazırlanmış Dijital Menü",
+    concept: input.concept,
+    theme,
+    hero_image: heroByConcept[input.concept],
+    address: input.address?.trim() || "İstanbul, Türkiye",
+    phone: input.phone?.trim() || "",
+    wifi_name: input.wifi_name?.trim() || `${slug.toUpperCase().replace(/-/g, "_")}_Guest`,
+    wifi_password: input.wifi_password?.trim() || "hosgeldiniz",
+    google_review_url: "",
+    hours: "09:00 – 23:30",
+    currency: "₺",
+    table_count: input.table_count || 20,
+    owner_pin: cleanPin,
+    view_count: 0,
+    created_at: new Date().toISOString(),
+  };
+
+  const starter =
+    input.withStarterMenu !== false
+      ? buildStarterTemplateForConcept(id, input.concept)
+      : {
+          categories: [
+            {
+              id: crypto.randomUUID(),
+              venue_id: id,
+              name_tr: "Öne Çıkanlar",
+              name_en: "Highlights",
+              sort_order: 1,
+            },
+          ],
+          items: [],
+        };
+
+  const bundle: VenueBundle = {
+    venue,
+    categories: starter.categories,
+    items: starter.items,
+    waiterCalls: [],
+  };
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("venues").insert(venue);
+    if (bundle.categories.length) {
+      await sb.from("categories").insert(bundle.categories);
+    }
+    if (bundle.items.length) {
+      await sb.from("menu_items").insert(bundle.items);
+    }
+    return bundle;
+  }
+
+  const local = readLocalStore();
+  local.bundles.push(bundle);
+  writeLocalStore(local, venue.slug);
+  return bundle;
+}
+
+export async function updateVenueSettings(
+  venueId: string,
+  patch: Partial<Venue>
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("venues").update(patch).eq("id", venueId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    target.venue = { ...target.venue, ...patch };
+    writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function addCategory(
+  venueId: string,
+  nameTr: string,
+  nameEn: string
+): Promise<Category> {
+  const cat: Category = {
+    id: crypto.randomUUID(),
+    venue_id: venueId,
+    name_tr: nameTr.trim(),
+    name_en: nameEn.trim() || nameTr.trim(),
+    sort_order: Math.floor(Date.now() / 1000) % 100000,
+  };
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("categories").insert(cat);
+    return cat;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    target.categories.push(cat);
+    writeLocalStore(local, target.venue.slug);
+  }
+  return cat;
+}
+
+export async function renameCategory(
+  venueId: string,
+  categoryId: string,
+  nameTr: string,
+  nameEn: string
+): Promise<void> {
+  const patch = {
+    name_tr: nameTr.trim(),
+    name_en: nameEn.trim() || nameTr.trim(),
+  };
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("categories").update(patch).eq("id", categoryId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    const found = target.categories.find((c) => c.id === categoryId);
+    if (found) {
+      Object.assign(found, patch);
+      writeLocalStore(local, target.venue.slug);
+    }
+  }
+}
+
+export async function deleteCategory(
+  venueId: string,
+  categoryId: string
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("categories").delete().eq("id", categoryId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    target.categories = target.categories.filter((c) => c.id !== categoryId);
+    target.items = target.items.filter((i) => i.category_id !== categoryId);
+    writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function reorderMenuItem(
+  venueId: string,
+  categoryItems: MenuItem[],
+  itemId: string,
+  direction: "up" | "down"
+): Promise<void> {
+  const sorted = [...categoryItems].sort((a, b) => a.sort_order - b.sort_order);
+  const idx = sorted.findIndex((i) => i.id === itemId);
+  const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+  if (idx < 0 || swapIdx < 0 || swapIdx >= sorted.length) return;
+
+  const temp = sorted[idx];
+  sorted[idx] = sorted[swapIdx];
+  sorted[swapIdx] = temp;
+
+  const updates = sorted.map((it, orderIdx) => ({
+    id: it.id,
+    sort_order: orderIdx + 1,
+  }));
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    await Promise.all(
+      updates.map((u) =>
+        sb.from("menu_items").update({ sort_order: u.sort_order }).eq("id", u.id)
+      )
+    );
+    return;
+  }
+
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    const orderMap = new Map(updates.map((u) => [u.id, u.sort_order]));
+    for (const it of target.items) {
+      if (orderMap.has(it.id)) it.sort_order = orderMap.get(it.id)!;
+    }
+    target.items.sort((a, b) => a.sort_order - b.sort_order);
+    writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function trackVenueView(venueId: string, currentCount?: number): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const next = (currentCount ?? 0) + 1;
+    await sb.from("venues").update({ view_count: next }).eq("id", venueId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    target.venue.view_count = (target.venue.view_count ?? 0) + 1;
+    writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function upsertMenuItem(item: MenuItem): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("menu_items").upsert(item, { onConflict: "id" });
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === item.venue_id);
+  if (target) {
+    const idx = target.items.findIndex((i) => i.id === item.id);
+    if (idx >= 0) target.items[idx] = item;
+    else target.items.push(item);
+    writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function deleteMenuItem(venueId: string, itemId: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("menu_items").delete().eq("id", itemId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    target.items = target.items.filter((i) => i.id !== itemId);
+    writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function updateItemQuick(
+  venueId: string,
+  itemId: string,
+  patch: Partial<Pick<MenuItem, "price" | "is_available" | "is_featured">>
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("menu_items").update(patch).eq("id", itemId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    const found = target.items.find((i) => i.id === itemId);
+    if (found) {
+      Object.assign(found, patch);
+      writeLocalStore(local, target.venue.slug);
+    }
+  }
+}
+
+export function roundPrice(value: number, step: 1 | 5 | 10): number {
+  const safe = Math.max(1, value);
+  return Math.max(step, Math.round(safe / step) * step);
+}
+
+export async function applyBulkPriceAdjustment(
+  venueId: string,
+  items: MenuItem[],
+  options: {
+    categoryId: string | "all";
+    percent: number;
+    roundStep: 1 | 5 | 10;
+  }
+): Promise<BulkPriceResult> {
+  const affected = items.filter(
+    (it) => options.categoryId === "all" || it.category_id === options.categoryId
+  );
+  const previousPrices: Record<string, number> = {};
+  const updates: { id: string; price: number }[] = [];
+
+  for (const it of affected) {
+    previousPrices[it.id] = it.price;
+    const raw = it.price * (1 + options.percent / 100);
+    const nextPrice = roundPrice(raw, options.roundStep);
+    updates.push({ id: it.id, price: nextPrice });
+  }
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    await Promise.all(
+      updates.map((u) =>
+        sb.from("menu_items").update({ price: u.price }).eq("id", u.id)
+      )
+    );
+    return { updatedCount: updates.length, previousPrices };
+  }
+
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    const map = new Map(updates.map((u) => [u.id, u.price]));
+    for (const it of target.items) {
+      if (map.has(it.id)) {
+        it.price = map.get(it.id)!;
+      }
+    }
+    writeLocalStore(local, target.venue.slug);
+  }
+  return { updatedCount: updates.length, previousPrices };
+}
+
+export async function restorePrices(
+  venueId: string,
+  previousPrices: Record<string, number>
+): Promise<void> {
+  const entries = Object.entries(previousPrices);
+  const sb = getSupabaseClient();
+  if (sb) {
+    await Promise.all(
+      entries.map(([id, price]) =>
+        sb.from("menu_items").update({ price }).eq("id", id)
+      )
+    );
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    for (const it of target.items) {
+      if (previousPrices[it.id] !== undefined) {
+        it.price = previousPrices[it.id];
+      }
+    }
+    writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function createWaiterCall(input: {
+  venueId: string;
+  venueSlug: string;
+  tableLabel: string;
+  requestType: WaiterRequestType;
+  note?: string;
+}): Promise<WaiterCall> {
+  const call: WaiterCall = {
+    id: crypto.randomUUID(),
+    venue_id: input.venueId,
+    table_label: input.tableLabel.trim() || "Masa 01",
+    request_type: input.requestType,
+    note: input.note?.trim() || "",
+    status: "pending",
+    created_at: new Date().toISOString(),
+    resolved_at: null,
+  };
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("waiter_calls").insert(call);
+    return call;
+  }
+
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === input.venueId);
+  if (target) {
+    target.waiterCalls.unshift(call);
+    writeLocalStore(local, input.venueSlug);
+  }
+  return call;
+}
+
+export async function resolveWaiterCall(
+  venueId: string,
+  callId: string
+): Promise<void> {
+  const resolvedAt = new Date().toISOString();
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb
+      .from("waiter_calls")
+      .update({ status: "resolved", resolved_at: resolvedAt })
+      .eq("id", callId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    const call = target.waiterCalls.find((c) => c.id === callId);
+    if (call) {
+      call.status = "resolved";
+      call.resolved_at = resolvedAt;
+      writeLocalStore(local, target.venue.slug);
+    }
+  }
+}
+
+export function subscribeVenueRealtime(
+  venueId: string,
+  onChange: (event?: "waiter_call_insert" | "update") => void
+): () => void {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const channel = sb
+      .channel(`minare-venue-${venueId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "waiter_calls",
+          filter: `venue_id=eq.${venueId}`,
+        },
+        () => onChange("waiter_call_insert")
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "waiter_calls",
+          filter: `venue_id=eq.${venueId}`,
+        },
+        () => onChange("update")
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "menu_items",
+          filter: `venue_id=eq.${venueId}`,
+        },
+        () => onChange("update")
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "venues",
+          filter: `id=eq.${venueId}`,
+        },
+        () => onChange("update")
+      )
+      .subscribe();
+
+    return () => {
+      sb.removeChannel(channel);
+    };
+  }
+
+  // Local cross-tab realtime fallback via BroadcastChannel + storage event
+  const ch = getBroadcastChannel();
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) onChange("waiter_call_insert");
+  };
+  if (ch) {
+    ch.onmessage = () => onChange("waiter_call_insert");
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", handleStorage);
+  }
+  return () => {
+    ch?.close();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("storage", handleStorage);
+    }
+  };
+}
