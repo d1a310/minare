@@ -199,9 +199,9 @@ export default function ClientOwnerPortalPage({
   };
 
   return (
-    <div className="minare-grain min-h-dvh bg-[#F5F1E8] pb-24 text-[#141210] sm:pb-14">
-      {/* Private Venue Header (Single-tenant: zero other venues visible) */}
-      <header className="no-print sticky top-0 z-30 border-b border-[#141210]/12 bg-[#F5F1E8]/92 backdrop-blur-xl">
+    <div className="minare-grain min-h-dvh pb-28 text-[#111111] sm:pb-14">
+      {/* Private Venue Apple Translucent Header */}
+      <header className="no-print sticky top-0 z-30 border-b border-black/[0.06] bg-[#F4F2EE]/82 backdrop-blur-2xl backdrop-saturate-180">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <img
@@ -242,9 +242,12 @@ export default function ClientOwnerPortalPage({
           </div>
         </div>
 
-        {/* Desktop / Tablet Top Tab Pills */}
+        {/* Desktop / Tablet Apple Segmented Control */}
         <div className="mx-auto hidden max-w-5xl px-6 pb-3.5 sm:block">
-          <nav aria-label="İşletme Sekmeleri" className="flex gap-2">
+          <nav
+            aria-label="İşletme Sekmeleri"
+            className="apple-segmented-track inline-flex items-center gap-1 rounded-full p-1"
+          >
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -253,16 +256,20 @@ export default function ClientOwnerPortalPage({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold ${
-                    active ? "btn-luxury-dark" : "btn-luxury-soft text-[#5C544B]"
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 ${
+                    active
+                      ? "apple-segmented-active"
+                      : "text-[#6E6D6A] hover:text-[#111111]"
                   }`}
                 >
                   <Icon
-                    className={`h-3.5 w-3.5 ${active ? "text-[#D7AD6A]" : "text-[#8A7E70]"}`}
+                    className={`h-3.5 w-3.5 ${
+                      active ? "text-[#9E7B47]" : "text-[#8A8985]"
+                    }`}
                   />
                   {tab.label}
                   {tab.badge ? (
-                    <span className="rounded-full bg-[#D7AD6A] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141210]">
+                    <span className="rounded-full bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                       {tab.badge}
                     </span>
                   ) : null}
@@ -343,11 +350,11 @@ export default function ClientOwnerPortalPage({
         )}
       </main>
 
-      {/* Floating Glassmorphic Mobile Bottom Dock */}
-      <div className="no-print pointer-events-none fixed inset-x-0 bottom-3 z-30 px-3 pb-[env(safe-area-inset-bottom)] sm:hidden">
+      {/* Apple Liquid Glass Floating Mobile Dock */}
+      <div className="no-print pointer-events-none fixed inset-x-0 bottom-3 z-30 px-3.5 pb-[env(safe-area-inset-bottom)] sm:hidden">
         <nav
           aria-label="Mobil Alt Menü"
-          className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 rounded-[24px] border border-[#141210]/12 bg-[#141210]/94 p-1.5 text-[#A59B8C] shadow-[0_20px_50px_-12px_rgba(20,18,16,0.65)] backdrop-blur-2xl"
+          className="apple-liquid-dock pointer-events-auto mx-auto grid max-w-md grid-cols-5 rounded-[26px] p-1.5 text-[#A1A1AA]"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -357,18 +364,18 @@ export default function ClientOwnerPortalPage({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-[18px] py-2 text-[10px] font-semibold transition-all active:scale-95 ${
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-[20px] py-2 text-[10px] font-medium transition-all duration-200 active:scale-94 ${
                   active
-                    ? "bg-white/12 text-[#F7F3EA]"
-                    : "text-[#A59B8C] hover:text-white"
+                    ? "bg-white/[0.14] text-white shadow-[inset_0_0.5px_0_rgba(255,255,255,0.22)]"
+                    : "text-white/60 hover:text-white/90"
                 }`}
               >
                 <span className="relative">
                   <Icon
-                    className={`h-4.5 w-4.5 ${active ? "text-[#D7AD6A]" : ""}`}
+                    className={`h-4.5 w-4.5 ${active ? "text-[#CFA566]" : ""}`}
                   />
                   {tab.badge ? (
-                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9381E] px-1 font-mono text-[9px] font-bold text-white shadow">
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 font-mono text-[9px] font-bold text-white shadow">
                       {tab.badge}
                     </span>
                   ) : null}

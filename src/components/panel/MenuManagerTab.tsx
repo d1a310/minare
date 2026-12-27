@@ -388,8 +388,8 @@ export function MenuManagerTab({
           return (
             <div
               key={item.id}
-              className={`flex flex-col gap-3 rounded-2xl border border-[#141210]/12 bg-white p-3.5 transition sm:flex-row sm:items-center ${
-                !item.is_available ? "bg-[#F5F1E8]/70 opacity-75" : ""
+              className={`card-luxury flex flex-col gap-3 rounded-[22px] p-4 sm:flex-row sm:items-center ${
+                !item.is_available ? "opacity-70" : ""
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -488,16 +488,32 @@ export function MenuManagerTab({
                   </button>
                 )}
 
+                {/* Native iOS-Style Stock Toggle Switch */}
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={item.is_available}
                   onClick={() => handleToggleAvailable(item)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    item.is_available
-                      ? "bg-emerald-600/12 text-emerald-800 hover:bg-emerald-600/20"
-                      : "bg-rose-600/15 text-rose-800 hover:bg-rose-600/25"
-                  }`}
+                  className="inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-xs font-semibold transition active:scale-95"
                 >
-                  {item.is_available ? "Stokta ✓" : "Tükendi"}
+                  <span
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${
+                      item.is_available ? "bg-[#34C759]" : "bg-[#D1D1D6]"
+                    }`}
+                  >
+                    <span
+                      className={`h-5 w-5 rounded-full bg-white shadow-[0_2px_5px_rgba(0,0,0,0.22)] transition-transform duration-200 ${
+                        item.is_available ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </span>
+                  <span
+                    className={
+                      item.is_available ? "text-[#111111]" : "text-[#8E8E93]"
+                    }
+                  >
+                    {item.is_available ? "Stokta" : "Tükendi"}
+                  </span>
                 </button>
 
                 <button

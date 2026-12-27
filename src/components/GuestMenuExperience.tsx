@@ -271,8 +271,8 @@ export function GuestMenuExperience({
             className="absolute inset-0"
             style={{
               background: theme.isDark
-                ? "linear-gradient(180deg, rgba(13,12,11,0.48) 0%, rgba(13,12,11,0.28) 38%, rgba(13,12,11,0.78) 76%, #0D0C0B 100%)"
-                : `linear-gradient(180deg, rgba(16,12,10,0.42) 0%, rgba(16,12,10,0.18) 38%, rgba(16,12,10,0.55) 72%, ${theme.bg} 100%)`,
+                ? "linear-gradient(180deg, rgba(11,11,12,0.5) 0%, rgba(11,11,12,0.18) 38%, rgba(11,11,12,0.75) 75%, #0B0B0C 100%)"
+                : `linear-gradient(180deg, rgba(15,15,17,0.42) 0%, rgba(15,15,17,0.12) 38%, rgba(15,15,17,0.48) 72%, ${theme.bg} 100%)`,
             }}
           />
 
@@ -744,12 +744,12 @@ export function GuestMenuExperience({
       </footer>
 
       {/* ================================================================
-          6. FLOATING TACTILE "GARSON ÇAĞIR" CONCIERGE DOCK
+          6. FLOATING APPLE LIQUID-GLASS "GARSON ÇAĞIR" CONCIERGE DOCK
          ================================================================ */}
       <div
         className={`${
           embedded ? "sticky bottom-4" : "fixed bottom-5"
-        } inset-x-0 z-20 mx-auto flex max-w-[460px] justify-center px-5 pointer-events-none`}
+        } inset-x-0 z-20 mx-auto flex max-w-[460px] justify-center px-4 pointer-events-none`}
       >
         <button
           type="button"
@@ -758,33 +758,46 @@ export function GuestMenuExperience({
             setCallError(null);
             setWaiterOpen(true);
           }}
-          className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-full border border-white/25 px-4 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97]"
+          className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-full px-3 py-2.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]"
           style={{
-            backgroundColor: theme.accent,
-            color: theme.accentInk,
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.42), 0 18px 40px -10px ${theme.accent}99, 0 6px 14px rgba(0,0,0,0.28)`,
+            backgroundColor: theme.isDark
+              ? "rgba(24, 24, 27, 0.86)"
+              : "rgba(17, 17, 19, 0.9)",
+            backdropFilter: "blur(26px) saturate(190%)",
+            WebkitBackdropFilter: "blur(26px) saturate(190%)",
+            color: "#FAFAFA",
+            border: "0.5px solid rgba(255,255,255,0.18)",
+            boxShadow:
+              "inset 0 0.5px 0 rgba(255,255,255,0.24), 0 20px 44px -12px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.25)",
           }}
         >
           <span className="flex items-center gap-3">
-            <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-black/15">
+            <span
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md"
+              style={{
+                backgroundColor: theme.accent,
+                color: theme.accentInk,
+              }}
+            >
               <span
-                className="animate-soft-ring absolute inset-0 rounded-full border border-current"
+                className="animate-soft-ring absolute inset-0 rounded-full border-2"
+                style={{ borderColor: theme.accent }}
                 aria-hidden="true"
               />
               <BellRing className="h-4.5 w-4.5" />
             </span>
             <span className="text-left leading-tight">
-              <span className="block text-[15px] font-bold tracking-tight">
+              <span className="block text-[14.5px] font-semibold tracking-tight text-white">
                 {lang === "tr" ? "Garson Çağır" : "Call Waiter"}
               </span>
-              <span className="block text-[11px] opacity-85">
+              <span className="block text-[11px] text-white/65">
                 {lang === "tr"
-                  ? "Sipariş, hesap veya servis için dokunun"
-                  : "Order, bill, or service in one tap"}
+                  ? "Sipariş, hesap veya servis talebi"
+                  : "Order, bill, or table assistance"}
               </span>
             </span>
           </span>
-          <span className="shrink-0 whitespace-nowrap rounded-full bg-black/18 px-3.5 py-1.5 font-mono text-xs font-bold tracking-wide backdrop-blur-sm">
+          <span className="shrink-0 whitespace-nowrap rounded-full border border-white/12 bg-white/10 px-3.5 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-white">
             {tableLabel}
           </span>
         </button>

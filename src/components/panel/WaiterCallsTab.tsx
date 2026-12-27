@@ -202,7 +202,7 @@ export function WaiterCallsTab({
             return (
               <div
                 key={call.id}
-                className="relative overflow-hidden rounded-3xl border-2 border-[#B08448] bg-white p-5 shadow-md"
+                className="card-luxury relative overflow-hidden rounded-[26px] p-5 ring-1 ring-[#9E7B47]/45"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">

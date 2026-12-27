@@ -44,11 +44,11 @@ export default function HomePage() {
   const activeMenuUrl = `${origin}/m/${selectedSlug}?masa=07`;
 
   return (
-    <div className="minare-grain min-h-dvh bg-[#F5F1E8] text-[#141210]">
+    <div className="minare-grain min-h-dvh text-[#111111]">
       {/* ====================================================================
-          ARCHITECTURAL TOP BAR
+          APPLE STUDIO TRANSLUCENT TOP BAR
          ==================================================================== */}
-      <header className="sticky top-0 z-30 border-b border-[#141210]/10 bg-[#F5F1E8]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-[#F4F2EE]/80 backdrop-blur-2xl backdrop-saturate-180">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
           <Link href="/" aria-label="MİNARE Ana Sayfa">
             <MinareLogo />
@@ -116,12 +116,12 @@ export default function HomePage() {
               güncellersiniz.
             </p>
 
-            {/* Venue Concept Switcher */}
+            {/* Venue Concept Switcher — Apple Segmented Capsule */}
             <div className="mt-8">
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#686056]">
-                Sağdaki Canlı Menüyü Değiştir &amp; İncele
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6E6D6A]">
+                Canlı Menüyü Değiştir &amp; İncele
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="apple-segmented-track inline-flex flex-wrap gap-1 rounded-[22px] p-1.5 sm:rounded-full">
                 {venues.map((v) => {
                   const active = v.slug === selectedSlug;
                   const t = VENUE_THEMES[v.theme];
@@ -130,12 +130,14 @@ export default function HomePage() {
                       key={v.id}
                       type="button"
                       onClick={() => setSelectedSlug(v.slug)}
-                      className={`group flex items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-xs font-semibold ${
-                        active ? "btn-luxury-dark" : "btn-luxury-soft"
+                      className={`group flex items-center gap-2 rounded-full px-4 py-2 text-left text-xs font-semibold transition-all duration-200 active:scale-[0.97] ${
+                        active
+                          ? "apple-segmented-active"
+                          : "text-[#6E6D6A] hover:text-[#111111]"
                       }`}
                     >
                       <span
-                        className="h-3 w-3 rounded-full ring-1 ring-black/15"
+                        className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
                         style={{ backgroundColor: t.accent }}
                       />
                       <span>{v.name}</span>
@@ -268,7 +270,7 @@ export default function HomePage() {
          ==================================================================== */}
       <section
         id="ozellikler"
-        className="border-y border-[#141210]/12 bg-[#FBF9F4] py-16 sm:py-20"
+        className="border-y border-black/[0.06] bg-white py-16 sm:py-22"
       >
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex flex-col justify-between gap-4 border-b border-[#141210]/12 pb-8 md:flex-row md:items-end">
