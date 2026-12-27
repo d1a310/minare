@@ -1,4 +1,5 @@
 import type { Category, MenuItem, Venue, VenueBundle, VenueConcept, VenueThemeId, WaiterCall } from "./types";
+import { safeUUID } from "./uuid";
 
 const now = new Date().toISOString();
 
@@ -358,7 +359,7 @@ export function buildStarterTemplateForConcept(
   const template = SEED_BUNDLES.find((b) => b.venue.slug === sourceSlug) || SEED_BUNDLES[0];
   const catMap = new Map<string, string>();
   const categories: Category[] = template.categories.map((cat) => {
-    const newId = crypto.randomUUID();
+    const newId = safeUUID();
     catMap.set(cat.id, newId);
     return {
       ...cat,
@@ -368,7 +369,7 @@ export function buildStarterTemplateForConcept(
   });
   const items: MenuItem[] = template.items.map((item) => ({
     ...item,
-    id: crypto.randomUUID(),
+    id: safeUUID(),
     venue_id: venueId,
     category_id: catMap.get(item.category_id) || categories[0].id,
     pairing_item_id: null,

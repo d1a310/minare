@@ -1,6 +1,7 @@
 // Mobile-safe hospitality concierge bell (iOS Safari + Android Chrome + Desktop)
 let sharedAudioCtx: AudioContext | null = null;
 let unlocked = false;
+let lastChimeAt = 0;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -45,6 +46,9 @@ export function unlockAudioContext(): void {
  */
 export function playWaiterChime(): void {
   if (typeof window === "undefined") return;
+  const nowMs = Date.now();
+  if (nowMs - lastChimeAt < 900) return;
+  lastChimeAt = nowMs;
 
   // Haptic feedback on Android phones
   try {

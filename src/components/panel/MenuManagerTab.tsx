@@ -23,6 +23,7 @@ import {
   upsertMenuItem,
 } from "@/lib/store";
 import { uploadOptimizedImage } from "@/lib/image-upload";
+import { safeUUID } from "@/lib/uuid";
 import { TAG_LABELS } from "@/lib/themes";
 import type { Category, MenuItem, MenuTag, Venue } from "@/lib/types";
 import { ModalSheet } from "../ModalSheet";
@@ -142,7 +143,7 @@ export function MenuManagerTab({
   const openNewItem = () => {
     setUploadMeta(null);
     setEditingItem({
-      id: crypto.randomUUID(),
+      id: safeUUID(),
       venue_id: venue.id,
       category_id:
         selectedCat !== "all" ? selectedCat : categories[0]?.id || "",
@@ -192,7 +193,7 @@ export function MenuManagerTab({
     setSavingItem(true);
     try {
       await upsertMenuItem({
-        id: editingItem.id || crypto.randomUUID(),
+        id: editingItem.id || safeUUID(),
         venue_id: venue.id,
         category_id: editingItem.category_id,
         name_tr: editingItem.name_tr.trim(),

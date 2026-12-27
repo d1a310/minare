@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useCallback, useEffect, useState } from "react";
+import React, { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -19,7 +19,11 @@ import { BulkPriceTab } from "@/components/panel/BulkPriceTab";
 import { QrStudioTab } from "@/components/panel/QrStudioTab";
 import { ThemeSettingsTab } from "@/components/panel/ThemeSettingsTab";
 import { VenueStatsStrip } from "@/components/panel/VenueStatsStrip";
-import { getVenueBundleBySlug, subscribeVenueRealtime } from "@/lib/store";
+import {
+  getLastSupabaseError,
+  getVenueBundleBySlug,
+  subscribeVenueRealtime,
+} from "@/lib/store";
 import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
 import type { VenueBundle } from "@/lib/types";
 
@@ -36,12 +40,40 @@ export default function ClientOwnerPortalPage({
   const [unlocked, setUnlocked] = useState(false);
   const [activeTab, setActiveTab] = useState<OwnerTab>("calls");
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [dbError, setDbError] = useState<string | null>(null);
+  const knownPendingIdsRef = useRef<Set<string> | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   const sessionKey = `minare_owner_unlocked_${slug}`;
 
   const loadVenue = useCallback(async () => {
     const data = await getVenueBundleBySlug(slug);
+    if (data) {
+      const nextPending = new Set(
+        data.waiterCalls
+          .filter((c) => c.status === "pending")
+          .map((c) => c.id)
+      );
+      if (knownPendingIdsRef.current !== null) {
+        let hasBrandNew = false;
+        for (const id of nextPending) {
+          if (!knownPendingIdsRef.current.has(id)) {
+            hasBrandNew = true;
+            break;
+          }
+        }
+        if (hasBrandNew && soundEnabledRef.current) {
+          playWaiterChime();
+        }
+      }
+      knownPendingIdsRef.current = nextPending;
+    }
     setBundle(data);
+    setDbError(getLastSupabaseError());
     setLoading(false);
   }, [slug]);
 
@@ -66,13 +98,17 @@ export default function ClientOwnerPortalPage({
 
   useEffect(() => {
     if (!bundle?.venue.id || !unlocked) return;
-    return subscribeVenueRealtime(bundle.venue.id, (ev) => {
-      if (ev === "waiter_call_insert" && soundEnabled) {
-        playWaiterChime();
-      }
+    const unsub = subscribeVenueRealtime(bundle.venue.id, () => {
       void loadVenue();
     });
-  }, [bundle?.venue.id, unlocked, soundEnabled, loadVenue]);
+    const pollId = window.setInterval(() => {
+      void loadVenue();
+    }, 4000);
+    return () => {
+      unsub();
+      window.clearInterval(pollId);
+    };
+  }, [bundle?.venue.id, unlocked, loadVenue]);
 
   if (loading) {
     return (
@@ -264,6 +300,11 @@ export default function ClientOwnerPortalPage({
 
       {/* Main Active Tab Content */}
       <main className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 sm:pt-6">
+        {dbError && (
+          <div className="no-print mb-4 rounded-2xl border border-amber-500/40 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            <strong>Bağlantı Uyarısı:</strong> {dbError}
+          </div>
+        )}
         <VenueStatsStrip bundle={bundle} />
         {activeTab === "calls" && (
           <WaiterCallsTab

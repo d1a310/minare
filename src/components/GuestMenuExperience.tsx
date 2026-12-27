@@ -78,6 +78,7 @@ export function GuestMenuExperience({
   const [waiterNote, setWaiterNote] = useState("");
   const [callingWaiter, setCallingWaiter] = useState(false);
   const [callSuccess, setCallSuccess] = useState<string | null>(null);
+  const [callError, setCallError] = useState<string | null>(null);
 
   // Wi-Fi popover state
   const [wifiOpen, setWifiOpen] = useState(false);
@@ -178,6 +179,7 @@ export function GuestMenuExperience({
     e.preventDefault();
     if (!bundle || callingWaiter) return;
     setCallingWaiter(true);
+    setCallError(null);
     try {
       await createWaiterCall({
         venueId: bundle.venue.id,
@@ -192,6 +194,14 @@ export function GuestMenuExperience({
           : `Request sent for ${tableLabel}. Our team will be right with you.`
       );
       setWaiterNote("");
+    } catch (err) {
+      setCallError(
+        err instanceof Error
+          ? err.message
+          : lang === "tr"
+            ? "Çağrı iletilirken bir sorun oluştu, lütfen tekrar deneyin."
+            : "Could not send request, please try again."
+      );
     } finally {
       setCallingWaiter(false);
     }
@@ -1069,6 +1079,12 @@ export function GuestMenuExperience({
                   style={{ borderColor: theme.border, color: theme.ink }}
                 />
               </div>
+
+              {callError && (
+                <p className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-500">
+                  {callError}
+                </p>
+              )}
 
               <button
                 type="submit"

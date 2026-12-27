@@ -49,6 +49,11 @@ export function ModalSheet({
 }: ModalSheetProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const pressedOutsideRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const animatedClose = async (dialog: HTMLDialogElement) => {
     if (!dialog.open) return;
@@ -85,12 +90,12 @@ export function ModalSheet({
 
     const handleCancel = (e: Event) => {
       e.preventDefault();
-      void animatedClose(dialog).then(() => onClose());
+      void animatedClose(dialog).then(() => onCloseRef.current());
     };
 
     const handleClose = () => {
       dialog.returnValue = "";
-      onClose();
+      onCloseRef.current();
     };
 
     const isOutside = (e: PointerEvent) => {
@@ -103,13 +108,12 @@ export function ModalSheet({
       );
     };
 
-    // Light-dismiss fallback for browsers without native `closedby="any"`
     const onPointerDown = (e: PointerEvent) => {
       pressedOutsideRef.current = isOutside(e);
     };
     const onPointerUp = (e: PointerEvent) => {
       if (pressedOutsideRef.current && isOutside(e)) {
-        void animatedClose(dialog).then(() => onClose());
+        void animatedClose(dialog).then(() => onCloseRef.current());
       }
       pressedOutsideRef.current = false;
     };
@@ -127,7 +131,7 @@ export function ModalSheet({
       dialog.removeEventListener("pointerdown", onPointerDown);
       dialog.removeEventListener("pointerup", onPointerUp);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <dialog

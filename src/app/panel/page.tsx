@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -54,6 +54,12 @@ function PanelInner() {
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [backendMode, setBackendMode] = useState<"supabase" | "demo">("demo");
   const [dbError, setDbError] = useState<string | null>(null);
+  const knownPendingIdsRef = useRef<Set<string> | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   useEffect(() => {
     const unlock = () => unlockAudioContext();
@@ -77,11 +83,35 @@ function PanelInner() {
         "sira-bistro";
       if (targetSlug !== selectedSlug) setSelectedSlug(targetSlug);
       const data = await getVenueBundleBySlug(targetSlug);
+      if (data) {
+        const nextPending = new Set(
+          data.waiterCalls
+            .filter((c) => c.status === "pending")
+            .map((c) => c.id)
+        );
+        if (knownPendingIdsRef.current !== null) {
+          let hasBrandNew = false;
+          for (const id of nextPending) {
+            if (!knownPendingIdsRef.current.has(id)) {
+              hasBrandNew = true;
+              break;
+            }
+          }
+          if (hasBrandNew && soundEnabledRef.current) {
+            playWaiterChime();
+          }
+        }
+        knownPendingIdsRef.current = nextPending;
+      }
       setBundle(data);
       setDbError(getLastSupabaseError());
     },
     [selectedSlug, initialVenueSlug]
   );
+
+  useEffect(() => {
+    knownPendingIdsRef.current = null;
+  }, [selectedSlug]);
 
   useEffect(() => {
     setBackendMode(getBackendMode());
@@ -90,13 +120,18 @@ function PanelInner() {
 
   useEffect(() => {
     if (!bundle?.venue.id) return;
-    return subscribeVenueRealtime(bundle.venue.id, (ev) => {
-      if (ev === "waiter_call_insert" && soundEnabled) {
-        playWaiterChime();
-      }
+    const unsub = subscribeVenueRealtime(bundle.venue.id, () => {
       void loadAll(bundle.venue.slug);
     });
-  }, [bundle?.venue.id, bundle?.venue.slug, soundEnabled, loadAll]);
+    // 4s live polling backup guarantees delivery even if mobile Wi-Fi drops WebSocket
+    const pollId = window.setInterval(() => {
+      void loadAll(bundle.venue.slug);
+    }, 4000);
+    return () => {
+      unsub();
+      window.clearInterval(pollId);
+    };
+  }, [bundle?.venue.id, bundle?.venue.slug, loadAll]);
 
   const pendingCallsCount =
     bundle?.waiterCalls.filter((c) => c.status === "pending").length || 0;

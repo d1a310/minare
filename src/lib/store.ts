@@ -1,4 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
+import { safeUUID } from "./uuid";
 import {
   SEED_BUNDLES,
   buildStarterTemplateForConcept,
@@ -40,26 +41,30 @@ function notifyLocalChange(
   }
 }
 
+function cloneSeed(): LocalStoreShape {
+  return { bundles: JSON.parse(JSON.stringify(SEED_BUNDLES)) as VenueBundle[] };
+}
+
 function readLocalStore(): LocalStoreShape {
   if (typeof window === "undefined") {
-    return { bundles: structuredClone(SEED_BUNDLES) };
+    return cloneSeed();
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const initial = { bundles: structuredClone(SEED_BUNDLES) };
+      const initial = cloneSeed();
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
     const parsed = JSON.parse(raw) as LocalStoreShape;
     if (!Array.isArray(parsed.bundles) || parsed.bundles.length === 0) {
-      const initial = { bundles: structuredClone(SEED_BUNDLES) };
+      const initial = cloneSeed();
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
     return parsed;
   } catch {
-    return { bundles: structuredClone(SEED_BUNDLES) };
+    return cloneSeed();
   }
 }
 
@@ -234,7 +239,7 @@ export async function createVenueQuick(input: {
   owner_pin?: string;
   withStarterMenu?: boolean;
 }): Promise<VenueBundle> {
-  const id = crypto.randomUUID();
+  const id = safeUUID();
   const baseSlug = slugifyVenueName(input.name);
   const existing = await listVenues();
   const slugTaken = existing.some((v) => v.slug === baseSlug);
@@ -276,7 +281,7 @@ export async function createVenueQuick(input: {
       : {
           categories: [
             {
-              id: crypto.randomUUID(),
+              id: safeUUID(),
               venue_id: id,
               name_tr: "Öne Çıkanlar",
               name_en: "Highlights",
@@ -341,7 +346,7 @@ export async function addCategory(
   nameEn: string
 ): Promise<Category> {
   const cat: Category = {
-    id: crypto.randomUUID(),
+    id: safeUUID(),
     venue_id: venueId,
     name_tr: nameTr.trim(),
     name_en: nameEn.trim() || nameTr.trim(),
@@ -622,7 +627,7 @@ export async function createWaiterCall(input: {
   note?: string;
 }): Promise<WaiterCall> {
   const call: WaiterCall = {
-    id: crypto.randomUUID(),
+    id: safeUUID(),
     venue_id: input.venueId,
     table_label: input.tableLabel.trim() || "Masa 01",
     request_type: input.requestType,
