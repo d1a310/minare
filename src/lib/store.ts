@@ -29,10 +29,13 @@ function getBroadcastChannel(): BroadcastChannel | null {
   return new BroadcastChannel(CHANNEL_NAME);
 }
 
-function notifyLocalChange(venueSlug?: string) {
+function notifyLocalChange(
+  venueSlug?: string,
+  event: "waiter_call_insert" | "update" = "update"
+) {
   const ch = getBroadcastChannel();
   if (ch) {
-    ch.postMessage({ type: "sync", venueSlug, ts: Date.now() });
+    ch.postMessage({ type: "sync", venueSlug, event, ts: Date.now() });
     ch.close();
   }
 }
@@ -60,51 +63,78 @@ function readLocalStore(): LocalStoreShape {
   }
 }
 
-function writeLocalStore(data: LocalStoreShape, venueSlug?: string) {
+function writeLocalStore(
+  data: LocalStoreShape,
+  venueSlug?: string,
+  event: "waiter_call_insert" | "update" = "update"
+) {
   if (typeof window !== "undefined") {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    notifyLocalChange(venueSlug);
+    notifyLocalChange(venueSlug, event);
   }
 }
 
+let seededDone = false;
 let seededPromise: Promise<void> | null = null;
 
 async function ensureSeededInSupabase(): Promise<void> {
   const sb = getSupabaseClient();
-  if (!sb) return;
+  if (!sb || seededDone) return;
   if (seededPromise) return seededPromise;
 
   seededPromise = (async () => {
-    const { count, error } = await sb
-      .from("venues")
-      .select("id", { count: "exact", head: true });
-    if (error || (count ?? 0) > 0) return;
-
-    for (const bundle of SEED_BUNDLES) {
-      const { error: vErr } = await sb.from("venues").insert(bundle.venue);
-      if (vErr) continue;
-      if (bundle.categories.length) {
-        await sb.from("categories").insert(bundle.categories);
+    try {
+      const { count, error } = await sb
+        .from("venues")
+        .select("id", { count: "exact", head: true });
+      if (error) {
+        console.error("[MİNARE] Supabase venues count check failed:", error.message);
+        return;
       }
-      if (bundle.items.length) {
-        // Insert without pairing_item_id first to satisfy FK ordering, then update pairings
-        const cleanItems = bundle.items.map((it) => ({
-          ...it,
-          pairing_item_id: null,
-        }));
-        await sb.from("menu_items").insert(cleanItems);
-        for (const it of bundle.items) {
-          if (it.pairing_item_id) {
-            await sb
-              .from("menu_items")
-              .update({ pairing_item_id: it.pairing_item_id })
-              .eq("id", it.id);
+      if ((count ?? 0) > 0) {
+        seededDone = true;
+        return;
+      }
+
+      for (const bundle of SEED_BUNDLES) {
+        const { error: vErr } = await sb
+          .from("venues")
+          .upsert(bundle.venue, { onConflict: "id", ignoreDuplicates: true });
+        if (vErr) {
+          console.error("[MİNARE] Seed venue error:", vErr.message);
+          continue;
+        }
+        if (bundle.categories.length) {
+          await sb
+            .from("categories")
+            .upsert(bundle.categories, { onConflict: "id", ignoreDuplicates: true });
+        }
+        if (bundle.items.length) {
+          const cleanItems = bundle.items.map((it) => ({
+            ...it,
+            pairing_item_id: null,
+          }));
+          await sb
+            .from("menu_items")
+            .upsert(cleanItems, { onConflict: "id", ignoreDuplicates: true });
+          for (const it of bundle.items) {
+            if (it.pairing_item_id) {
+              await sb
+                .from("menu_items")
+                .update({ pairing_item_id: it.pairing_item_id })
+                .eq("id", it.id);
+            }
           }
         }
+        if (bundle.waiterCalls.length) {
+          await sb
+            .from("waiter_calls")
+            .upsert(bundle.waiterCalls, { onConflict: "id", ignoreDuplicates: true });
+        }
       }
-      if (bundle.waiterCalls.length) {
-        await sb.from("waiter_calls").insert(bundle.waiterCalls);
-      }
+      seededDone = true;
+    } finally {
+      seededPromise = null;
     }
   })();
 
@@ -252,12 +282,15 @@ export async function createVenueQuick(input: {
 
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("venues").insert(venue);
+    const { error: vErr } = await sb.from("venues").insert(venue);
+    if (vErr) throw new Error(`Mekan oluşturulamadı: ${vErr.message}`);
     if (bundle.categories.length) {
-      await sb.from("categories").insert(bundle.categories);
+      const { error: cErr } = await sb.from("categories").insert(bundle.categories);
+      if (cErr) console.error("[MİNARE] Starter categories error:", cErr.message);
     }
     if (bundle.items.length) {
-      await sb.from("menu_items").insert(bundle.items);
+      const { error: iErr } = await sb.from("menu_items").insert(bundle.items);
+      if (iErr) console.error("[MİNARE] Starter items error:", iErr.message);
     }
     return bundle;
   }
@@ -560,7 +593,8 @@ export async function createWaiterCall(input: {
 
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("waiter_calls").insert(call);
+    const { error } = await sb.from("waiter_calls").insert(call);
+    if (error) console.error("[MİNARE] Waiter call insert failed:", error.message);
     return call;
   }
 
@@ -568,7 +602,7 @@ export async function createWaiterCall(input: {
   const target = local.bundles.find((b) => b.venue.id === input.venueId);
   if (target) {
     target.waiterCalls.unshift(call);
-    writeLocalStore(local, input.venueSlug);
+    writeLocalStore(local, input.venueSlug, "waiter_call_insert");
   }
   return call;
 }
@@ -604,8 +638,9 @@ export function subscribeVenueRealtime(
 ): () => void {
   const sb = getSupabaseClient();
   if (sb) {
+    const topic = `minare-venue-${venueId}-${Math.random().toString(36).slice(2, 8)}`;
     const channel = sb
-      .channel(`minare-venue-${venueId}`)
+      .channel(topic)
       .on(
         "postgres_changes",
         {
@@ -639,6 +674,16 @@ export function subscribeVenueRealtime(
       .on(
         "postgres_changes",
         {
+          event: "*",
+          schema: "public",
+          table: "categories",
+          filter: `venue_id=eq.${venueId}`,
+        },
+        () => onChange("update")
+      )
+      .on(
+        "postgres_changes",
+        {
           event: "UPDATE",
           schema: "public",
           table: "venues",
@@ -649,17 +694,21 @@ export function subscribeVenueRealtime(
       .subscribe();
 
     return () => {
-      sb.removeChannel(channel);
+      void sb.removeChannel(channel);
     };
   }
 
   // Local cross-tab realtime fallback via BroadcastChannel + storage event
   const ch = getBroadcastChannel();
   const handleStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) onChange("waiter_call_insert");
+    if (e.key === STORAGE_KEY) onChange("update");
   };
   if (ch) {
-    ch.onmessage = () => onChange("waiter_call_insert");
+    ch.onmessage = (msg) => {
+      const ev =
+        msg.data?.event === "waiter_call_insert" ? "waiter_call_insert" : "update";
+      onChange(ev);
+    };
   }
   if (typeof window !== "undefined") {
     window.addEventListener("storage", handleStorage);

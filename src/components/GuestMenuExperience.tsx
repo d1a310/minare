@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BellRing,
   Check,
@@ -66,9 +66,14 @@ export function GuestMenuExperience({
 
   // Waiter Call Sheet
   const [waiterOpen, setWaiterOpen] = useState(false);
-  const [tableLabel, setTableLabel] = useState(
-    tableParam ? (tableParam.toLowerCase().includes("masa") ? tableParam : `Masa ${tableParam.padStart(2, "0")}`) : "Masa 07"
-  );
+  const [tableLabel, setTableLabel] = useState(() => {
+    if (!tableParam) return "Masa 07";
+    const trimmed = tableParam.trim();
+    if (trimmed.toLowerCase().includes("masa")) return trimmed;
+    if (/^\d+$/.test(trimmed)) return `Masa ${trimmed.padStart(2, "0")}`;
+    return `Masa ${trimmed}`;
+  });
+  const trackedVenueIdRef = useRef<string | null>(null);
   const [requestType, setRequestType] = useState<WaiterRequestType>("order");
   const [waiterNote, setWaiterNote] = useState("");
   const [callingWaiter, setCallingWaiter] = useState(false);
@@ -88,19 +93,28 @@ export function GuestMenuExperience({
     void loadBundle();
   }, [loadBundle]);
 
+  // Track view once per browser session (decoupled from realtime channel)
   useEffect(() => {
-    if (!bundle?.venue.id) return;
-    if (!embedded && typeof window !== "undefined") {
-      const seenKey = `minare_viewed_${bundle.venue.id}`;
+    const venueId = bundle?.venue.id;
+    if (!venueId || embedded || trackedVenueIdRef.current === venueId) return;
+    trackedVenueIdRef.current = venueId;
+    if (typeof window !== "undefined") {
+      const seenKey = `minare_viewed_${venueId}`;
       if (!window.sessionStorage.getItem(seenKey)) {
         window.sessionStorage.setItem(seenKey, "1");
-        void trackVenueView(bundle.venue.id, bundle.venue.view_count);
+        void trackVenueView(venueId, bundle.venue.view_count);
       }
     }
-    return subscribeVenueRealtime(bundle.venue.id, () => {
+  }, [bundle?.venue.id, bundle?.venue.view_count, embedded]);
+
+  // Stable Realtime subscription (only reconnects when venue id changes)
+  useEffect(() => {
+    const venueId = bundle?.venue.id;
+    if (!venueId) return;
+    return subscribeVenueRealtime(venueId, () => {
       void loadBundle();
     });
-  }, [bundle?.venue.id, bundle?.venue.view_count, embedded, loadBundle]);
+  }, [bundle?.venue.id, loadBundle]);
 
   const theme = useMemo(() => {
     const themeKey = themeOverride || bundle?.venue.theme || "atelier";

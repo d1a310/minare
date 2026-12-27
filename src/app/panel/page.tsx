@@ -138,7 +138,6 @@ function PanelInner() {
               value={selectedSlug}
               onChange={(e) => {
                 setSelectedSlug(e.target.value);
-                void loadAll(e.target.value);
               }}
               className="max-w-[165px] truncate rounded-full border border-[#141210]/20 bg-white px-3.5 py-2 text-xs font-bold outline-none sm:max-w-[220px]"
             >

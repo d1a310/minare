@@ -31,11 +31,13 @@ export default function HomePage() {
     setBackendMode(getBackendMode());
     void listVenues().then((list) => {
       setVenues(list);
-      if (list.length > 0 && !list.some((v) => v.slug === selectedSlug)) {
-        setSelectedSlug(list[0].slug);
+      if (list.length > 0) {
+        setSelectedSlug((curr) =>
+          list.some((v) => v.slug === curr) ? curr : list[0].slug
+        );
       }
     });
-  }, [selectedSlug]);
+  }, []);
 
   const activeVenue =
     venues.find((v) => v.slug === selectedSlug) || venues[0] || null;

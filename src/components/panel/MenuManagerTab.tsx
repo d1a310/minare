@@ -98,6 +98,8 @@ export function MenuManagerTab({
   };
 
   const handleDelete = async (item: MenuItem) => {
+    const ok = window.confirm(`"${item.name_tr}" ürününü menüden silmek istediğinize emin misiniz?`);
+    if (!ok) return;
     await deleteMenuItem(venue.id, item.id);
     await onRefresh();
   };
@@ -365,7 +367,21 @@ export function MenuManagerTab({
       </div>
 
       {/* Product Rows */}
-      <div className="space-y-3">
+      {visibleItems.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-[#141210]/20 bg-[#FBF9F4] p-8 text-center">
+          <p className="font-serif-editorial text-xl font-semibold">
+            {categories.length === 0
+              ? "Önce bir kategori ekleyin"
+              : "Bu kategoride henüz ürün yok"}
+          </p>
+          <p className="mt-1 text-xs text-[#686056]">
+            {categories.length === 0
+              ? "Yukarıdaki 'Kategori Ekle' butonundan ilk kategorinizi oluşturun."
+              : "Yukarıdaki 'Yeni Ürün Ekle' butonuna basarak ilk ürününüzü ekleyebilirsiniz."}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
         {visibleItems.map((item, idx) => {
           const isEditingPrice = inlinePriceId === item.id;
           return (
@@ -520,7 +536,8 @@ export function MenuManagerTab({
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
 
       {/* Edit / Create Item Modal with Live Photo Preview, Allergens & Cross-Sell Pairing */}
       <ModalSheet
@@ -676,20 +693,39 @@ export function MenuManagerTab({
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block font-semibold">Açıklama (TR)</label>
-                <textarea
-                  rows={2}
-                  value={editingItem.description_tr || ""}
-                  onChange={(e) =>
-                    setEditingItem({
-                      ...editingItem,
-                      description_tr: e.target.value,
-                    })
-                  }
-                  placeholder="Malzemeler, pişirme yöntemi ve iştah açıcı kısa not..."
-                  className="w-full rounded-xl border border-[#141210]/15 bg-white px-3 py-2 outline-none"
-                />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-semibold">Açıklama (TR)</label>
+                  <textarea
+                    rows={2}
+                    value={editingItem.description_tr || ""}
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        description_tr: e.target.value,
+                      })
+                    }
+                    placeholder="Malzemeler, pişirme yöntemi ve iştah açıcı kısa not..."
+                    className="w-full rounded-xl border border-[#141210]/15 bg-white px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold">
+                    Açıklama (EN · opsiyonel)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editingItem.description_en || ""}
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        description_en: e.target.value,
+                      })
+                    }
+                    placeholder="İngilizce menü için kısa açıklama..."
+                    className="w-full rounded-xl border border-[#141210]/15 bg-white px-3 py-2 outline-none"
+                  />
+                </div>
               </div>
 
               {/* Cross-Sell Pairing Selector */}
