@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { createWaiterCall, resolveWaiterCall } from "@/lib/store";
 import { WAITER_REQUEST_LABELS } from "@/lib/themes";
-import { playWaiterChime } from "@/lib/audio";
+import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
 import type { Venue, WaiterCall } from "@/lib/types";
 
 interface WaiterCallsTabProps {
@@ -23,7 +23,10 @@ interface WaiterCallsTabProps {
 }
 
 function formatAgo(iso: string, nowTs: number): string {
-  const diffSec = Math.max(0, Math.floor((nowTs - new Date(iso).getTime()) / 1000));
+  const diffSec = Math.max(
+    0,
+    Math.floor((nowTs - new Date(iso).getTime()) / 1000)
+  );
   if (diffSec < 15) return "az önce";
   if (diffSec < 60) return `${diffSec} sn önce`;
   const min = Math.floor(diffSec / 60);
@@ -41,6 +44,7 @@ export function WaiterCallsTab({
 }: WaiterCallsTabProps) {
   const [nowTs, setNowTs] = useState(() => Date.now());
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [optimisticResolvedIds, setOptimisticResolvedIds] = useState<string[]>([]);
   const [sendingTest, setSendingTest] = useState(false);
 
   useEffect(() => {
@@ -48,11 +52,32 @@ export function WaiterCallsTab({
     return () => clearInterval(id);
   }, []);
 
-  const pending = calls.filter((c) => c.status === "pending");
-  const resolved = calls.filter((c) => c.status === "resolved").slice(0, 8);
+  // Clear optimistic markers once backend confirms resolved
+  useEffect(() => {
+    setOptimisticResolvedIds((prev) =>
+      prev.filter((id) =>
+        calls.some((c) => c.id === id && c.status === "pending")
+      )
+    );
+  }, [calls]);
+
+  const effectiveCalls = calls.map((c) =>
+    optimisticResolvedIds.includes(c.id)
+      ? { ...c, status: "resolved" as const, resolved_at: new Date().toISOString() }
+      : c
+  );
+
+  const pending = effectiveCalls.filter((c) => c.status === "pending");
+  const resolved = effectiveCalls
+    .filter((c) => c.status === "resolved")
+    .slice(0, 8);
 
   const handleResolve = async (callId: string) => {
+    unlockAudioContext();
     setResolvingId(callId);
+    setOptimisticResolvedIds((prev) =>
+      prev.includes(callId) ? prev : [...prev, callId]
+    );
     try {
       await resolveWaiterCall(venue.id, callId);
       await onRefresh();
@@ -62,9 +87,15 @@ export function WaiterCallsTab({
   };
 
   const handleTestCall = async () => {
+    // Unlock & ring synchronously inside user tap so iOS Safari / Android Chrome always plays audio
+    unlockAudioContext();
+    if (soundEnabled) playWaiterChime();
+
     setSendingTest(true);
     try {
-      const randomTable = String(Math.floor(1 + Math.random() * venue.table_count)).padStart(2, "0");
+      const randomTable = String(
+        Math.floor(1 + Math.random() * venue.table_count)
+      ).padStart(2, "0");
       const types = ["order", "bill", "water", "general"] as const;
       const pick = types[Math.floor(Math.random() * types.length)];
       await createWaiterCall({
@@ -74,11 +105,23 @@ export function WaiterCallsTab({
         requestType: pick,
         note: pick === "bill" ? "Kredi kartı ile ödeme" : "",
       });
-      if (soundEnabled) playWaiterChime();
       await onRefresh();
     } finally {
       setSendingTest(false);
     }
+  };
+
+  const handleToggleSoundClick = () => {
+    unlockAudioContext();
+    if (!soundEnabled) {
+      playWaiterChime();
+    }
+    onToggleSound();
+  };
+
+  const handleTestBellOnly = () => {
+    unlockAudioContext();
+    playWaiterChime();
   };
 
   return (
@@ -94,14 +137,15 @@ export function WaiterCallsTab({
           </h2>
           <p className="mt-0.5 text-xs text-[#686056]">
             Misafir QR menüden &ldquo;Garson Çağır&rdquo; butonuna bastığında
-            anında buraya düşer.
+            anında buraya düşer. Telefonda zil sesini aktif etmek için bir kez
+            &ldquo;Sesi Test Et&rdquo;e dokunun.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={onToggleSound}
+            onClick={handleToggleSoundClick}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
               soundEnabled
                 ? "border-[#141210] bg-[#141210] text-[#F5F1E8]"
@@ -113,7 +157,16 @@ export function WaiterCallsTab({
             ) : (
               <VolumeX className="h-3.5 w-3.5" />
             )}
-            {soundEnabled ? "Sesli Uyarı Açık" : "Ses Kapalı"}
+            {soundEnabled ? "Ses Açık" : "Ses Kapalı"}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTestBellOnly}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#141210]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[#141210] transition hover:border-[#141210]"
+          >
+            <BellRing className="h-3.5 w-3.5 text-[#9D7035]" />
+            Sesi Test Et
           </button>
 
           <button
@@ -123,7 +176,7 @@ export function WaiterCallsTab({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#B08448]/50 bg-[#B08448]/10 px-3.5 py-2 text-xs font-semibold text-[#7A5422] transition hover:bg-[#B08448]/20 disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {sendingTest ? "Gönderiliyor..." : "Test Çağrısı Gönder"}
+            {sendingTest ? "Gönderiliyor..." : "Test Çağrısı"}
           </button>
         </div>
       </div>
@@ -136,7 +189,7 @@ export function WaiterCallsTab({
             Şu an bekleyen çağrı yok
           </h3>
           <p className="mx-auto mt-1 max-w-sm text-xs text-[#686056]">
-            Müşteri telefonundan veya yukarıdaki &ldquo;Test Çağrısı Gönder&rdquo;
+            Müşteri telefonundan veya yukarıdaki &ldquo;Test Çağrısı&rdquo;
             butonundan yeni bir çağrı geldiğinde burada canlı olarak belirir.
           </p>
         </div>
@@ -190,7 +243,9 @@ export function WaiterCallsTab({
                   className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#141210] py-2.5 text-xs font-bold text-[#F5F1E8] transition hover:bg-emerald-800 active:scale-[0.98]"
                 >
                   <Check className="h-4 w-4" />
-                  {resolvingId === call.id ? "İşaretleniyor..." : "İlgilenildi · Tamamla"}
+                  {resolvingId === call.id
+                    ? "Tamamlanıyor..."
+                    : "İlgilenildi · Tamamla"}
                 </button>
               </div>
             );

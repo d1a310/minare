@@ -76,11 +76,20 @@ function writeLocalStore(
 
 let seededDone = false;
 let seededPromise: Promise<void> | null = null;
+let lastSupabaseError: string | null = null;
 
-async function ensureSeededInSupabase(): Promise<void> {
+export function getLastSupabaseError(): string | null {
+  return lastSupabaseError;
+}
+
+async function ensureSeededInSupabase(): Promise<boolean> {
   const sb = getSupabaseClient();
-  if (!sb || seededDone) return;
-  if (seededPromise) return seededPromise;
+  if (!sb) return false;
+  if (seededDone) return true;
+  if (seededPromise) {
+    await seededPromise;
+    return seededDone;
+  }
 
   seededPromise = (async () => {
     try {
@@ -88,9 +97,11 @@ async function ensureSeededInSupabase(): Promise<void> {
         .from("venues")
         .select("id", { count: "exact", head: true });
       if (error) {
+        lastSupabaseError = error.message;
         console.error("[MİNARE] Supabase venues count check failed:", error.message);
         return;
       }
+      lastSupabaseError = null;
       if ((count ?? 0) > 0) {
         seededDone = true;
         return;
@@ -101,6 +112,7 @@ async function ensureSeededInSupabase(): Promise<void> {
           .from("venues")
           .upsert(bundle.venue, { onConflict: "id", ignoreDuplicates: true });
         if (vErr) {
+          lastSupabaseError = vErr.message;
           console.error("[MİNARE] Seed venue error:", vErr.message);
           continue;
         }
@@ -138,7 +150,8 @@ async function ensureSeededInSupabase(): Promise<void> {
     }
   })();
 
-  return seededPromise;
+  await seededPromise;
+  return seededDone;
 }
 
 export function getBackendMode(): "supabase" | "demo" {
@@ -307,8 +320,12 @@ export async function updateVenueSettings(
 ): Promise<void> {
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("venues").update(patch).eq("id", venueId);
-    return;
+    const { error } = await sb.from("venues").update(patch).eq("id", venueId);
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+    lastSupabaseError = error.message;
   }
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
@@ -332,8 +349,12 @@ export async function addCategory(
   };
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("categories").insert(cat);
-    return cat;
+    const { error } = await sb.from("categories").insert(cat);
+    if (!error) {
+      lastSupabaseError = null;
+      return cat;
+    }
+    lastSupabaseError = error.message;
   }
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
@@ -356,8 +377,12 @@ export async function renameCategory(
   };
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("categories").update(patch).eq("id", categoryId);
-    return;
+    const { error } = await sb.from("categories").update(patch).eq("id", categoryId);
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+    lastSupabaseError = error.message;
   }
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
@@ -376,8 +401,12 @@ export async function deleteCategory(
 ): Promise<void> {
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("categories").delete().eq("id", categoryId);
-    return;
+    const { error } = await sb.from("categories").delete().eq("id", categoryId);
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+    lastSupabaseError = error.message;
   }
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
@@ -448,8 +477,12 @@ export async function trackVenueView(venueId: string, currentCount?: number): Pr
 export async function upsertMenuItem(item: MenuItem): Promise<void> {
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("menu_items").upsert(item, { onConflict: "id" });
-    return;
+    const { error } = await sb.from("menu_items").upsert(item, { onConflict: "id" });
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+    lastSupabaseError = error.message;
   }
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === item.venue_id);
@@ -464,8 +497,12 @@ export async function upsertMenuItem(item: MenuItem): Promise<void> {
 export async function deleteMenuItem(venueId: string, itemId: string): Promise<void> {
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("menu_items").delete().eq("id", itemId);
-    return;
+    const { error } = await sb.from("menu_items").delete().eq("id", itemId);
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+    lastSupabaseError = error.message;
   }
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
@@ -482,8 +519,12 @@ export async function updateItemQuick(
 ): Promise<void> {
   const sb = getSupabaseClient();
   if (sb) {
-    await sb.from("menu_items").update(patch).eq("id", itemId);
-    return;
+    const { error } = await sb.from("menu_items").update(patch).eq("id", itemId);
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+    lastSupabaseError = error.message;
   }
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
@@ -594,8 +635,12 @@ export async function createWaiterCall(input: {
   const sb = getSupabaseClient();
   if (sb) {
     const { error } = await sb.from("waiter_calls").insert(call);
-    if (error) console.error("[MİNARE] Waiter call insert failed:", error.message);
-    return call;
+    if (!error) {
+      lastSupabaseError = null;
+      return call;
+    }
+    lastSupabaseError = error.message;
+    console.error("[MİNARE] Waiter call insert failed, falling back to local:", error.message);
   }
 
   const local = readLocalStore();
@@ -614,12 +659,21 @@ export async function resolveWaiterCall(
   const resolvedAt = new Date().toISOString();
   const sb = getSupabaseClient();
   if (sb) {
-    await sb
+    const { data, error } = await sb
       .from("waiter_calls")
       .update({ status: "resolved", resolved_at: resolvedAt })
-      .eq("id", callId);
-    return;
+      .eq("id", callId)
+      .select("id");
+    if (!error && data && data.length > 0) {
+      lastSupabaseError = null;
+      return;
+    }
+    if (error) {
+      lastSupabaseError = error.message;
+      console.error("[MİNARE] Waiter call update failed:", error.message);
+    }
   }
+  // Always keep local store in sync if Supabase failed or in demo mode
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
   if (target) {
@@ -627,7 +681,7 @@ export async function resolveWaiterCall(
     if (call) {
       call.status = "resolved";
       call.resolved_at = resolvedAt;
-      writeLocalStore(local, target.venue.slug);
+      writeLocalStore(local, target.venue.slug, "update");
     }
   }
 }

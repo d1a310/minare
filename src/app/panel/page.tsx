@@ -25,11 +25,12 @@ import { ClientHandoffModal } from "@/components/panel/ClientHandoffModal";
 import { VenueStatsStrip } from "@/components/panel/VenueStatsStrip";
 import {
   getBackendMode,
+  getLastSupabaseError,
   getVenueBundleBySlug,
   listVenues,
   subscribeVenueRealtime,
 } from "@/lib/store";
-import { playWaiterChime } from "@/lib/audio";
+import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
 import type { Venue, VenueBundle } from "@/lib/types";
 
 type PanelTab = "calls" | "menu" | "bulk" | "qr" | "theme";
@@ -52,6 +53,17 @@ function PanelInner() {
   const [quickCreateOpen, setQuickCreateOpen] = useState(openNewParam);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [backendMode, setBackendMode] = useState<"supabase" | "demo">("demo");
+  const [dbError, setDbError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unlock = () => unlockAudioContext();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("touchstart", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchstart", unlock);
+    };
+  }, []);
 
   const loadAll = useCallback(
     async (slugOverride?: string) => {
@@ -66,6 +78,7 @@ function PanelInner() {
       if (targetSlug !== selectedSlug) setSelectedSlug(targetSlug);
       const data = await getVenueBundleBySlug(targetSlug);
       setBundle(data);
+      setDbError(getLastSupabaseError());
     },
     [selectedSlug, initialVenueSlug]
   );
@@ -221,6 +234,13 @@ function PanelInner() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        {dbError && (
+          <div className="no-print mb-4 rounded-2xl border border-amber-500/40 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            <strong>Supabase Uyarı:</strong> {dbError} — İşlemler yerel yedekle
+            devam ediyor. (Supabase SQL Editor&apos;de şemanın çalıştığından ve
+            Vercel API anahtarlarının doğru olduğundan emin olun.)
+          </div>
+        )}
         {!bundle ? (
           <div className="flex h-64 items-center justify-center text-xs uppercase tracking-[0.2em] text-[#686056]">
             MİNARE Panel Yükleniyor...

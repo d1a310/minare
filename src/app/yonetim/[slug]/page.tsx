@@ -20,7 +20,7 @@ import { QrStudioTab } from "@/components/panel/QrStudioTab";
 import { ThemeSettingsTab } from "@/components/panel/ThemeSettingsTab";
 import { VenueStatsStrip } from "@/components/panel/VenueStatsStrip";
 import { getVenueBundleBySlug, subscribeVenueRealtime } from "@/lib/store";
-import { playWaiterChime } from "@/lib/audio";
+import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
 import type { VenueBundle } from "@/lib/types";
 
 type OwnerTab = "calls" | "menu" | "bulk" | "qr" | "theme";
@@ -53,6 +53,16 @@ export default function ClientOwnerPortalPage({
     }
     void loadVenue();
   }, [loadVenue, sessionKey]);
+
+  useEffect(() => {
+    const unlock = () => unlockAudioContext();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("touchstart", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchstart", unlock);
+    };
+  }, []);
 
   useEffect(() => {
     if (!bundle?.venue.id || !unlocked) return;

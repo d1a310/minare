@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Delete, Lock, ShieldCheck } from "lucide-react";
 import { MinareLogo } from "../MinareLogo";
+import { unlockAudioContext } from "@/lib/audio";
 import type { Venue } from "@/lib/types";
 
 interface PinLockGateProps {
@@ -35,6 +36,7 @@ export function PinLockGate({ venue, onUnlock }: PinLockGateProps) {
 
   const pressDigit = useCallback(
     (d: string) => {
+      unlockAudioContext();
       if (error) return;
       setDigits((prev) => {
         if (prev.length >= pinLength) return prev;
