@@ -149,30 +149,38 @@ end $$;
 -- ============================================================================
 -- SUPABASE STORAGE: MİNARE ÜRÜN & KAPAK FOTOĞRAFLARI (CDN)
 -- ============================================================================
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values (
-  'minare-media',
-  'minare-media',
-  true,
-  5242880,
-  array['image/webp', 'image/jpeg', 'image/png']
-)
-on conflict (id) do nothing;
+do $$
+begin
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values (
+    'minare-media',
+    'minare-media',
+    true,
+    5242880,
+    array['image/webp', 'image/jpeg', 'image/png']
+  )
+  on conflict (id) do nothing;
+exception when others then
+  null;
+end $$;
 
-create policy "Public read minare media"
-  on storage.objects for select to anon, authenticated
-  using (bucket_id = 'minare-media');
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'Public read minare media') then
+    create policy "Public read minare media" on storage.objects for select to anon, authenticated using (bucket_id = 'minare-media');
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'Upload minare media') then
+    create policy "Upload minare media" on storage.objects for insert to anon, authenticated with check (bucket_id = 'minare-media');
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'Update minare media') then
+    create policy "Update minare media" on storage.objects for update to anon, authenticated using (bucket_id = 'minare-media') with check (bucket_id = 'minare-media');
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'Delete minare media') then
+    create policy "Delete minare media" on storage.objects for delete to anon, authenticated using (bucket_id = 'minare-media');
+  end if;
+exception when insufficient_privilege then
+  null;
+end $$;
 
-create policy "Upload minare media"
-  on storage.objects for insert to anon, authenticated
-  with check (bucket_id = 'minare-media');
-
-create policy "Update minare media"
-  on storage.objects for update to anon, authenticated
-  using (bucket_id = 'minare-media')
-  with check (bucket_id = 'minare-media');
-
-create policy "Delete minare media"
-  on storage.objects for delete to anon, authenticated
-  using (bucket_id = 'minare-media');
+notify pgrst, 'reload schema';
 

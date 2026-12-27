@@ -170,7 +170,8 @@ export async function listVenues(): Promise<Venue[]> {
     const { data, error } = await sb
       .from("venues")
       .select("*")
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
     if (!error && data && data.length > 0) {
       return data as Venue[];
     }
