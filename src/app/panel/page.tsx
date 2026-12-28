@@ -8,6 +8,7 @@ import {
   BarChart3,
   BellRing,
   Database,
+  Lock,
   Palette,
   Percent,
   Plus,
@@ -16,6 +17,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { MinareLogo } from "@/components/MinareLogo";
+import { AdminLockGate } from "@/components/panel/AdminLockGate";
 import { WaiterCallsTab } from "@/components/panel/WaiterCallsTab";
 import { MenuManagerTab } from "@/components/panel/MenuManagerTab";
 import { BulkPriceTab } from "@/components/panel/BulkPriceTab";
@@ -43,6 +45,9 @@ function PanelInner() {
   const initialTab = (searchParams.get("tab") as PanelTab) || "calls";
   const openNewParam = searchParams.get("new") === "1";
 
+  const [authChecked, setAuthChecked] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPinLength, setAdminPinLength] = useState(4);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>(initialVenueSlug);
   const [bundle, setBundle] = useState<VenueBundle | null>(null);
@@ -116,12 +121,30 @@ function PanelInner() {
   }, [selectedSlug]);
 
   useEffect(() => {
-    setBackendMode(getBackendMode());
-    void loadAll();
-  }, [loadAll]);
+    void fetch("/api/admin-auth")
+      .then((r) => r.json())
+      .then((data: { authenticated?: boolean; pinLength?: number }) => {
+        setAdminUnlocked(Boolean(data.authenticated));
+        if (typeof data.pinLength === "number" && data.pinLength >= 4) {
+          setAdminPinLength(data.pinLength);
+        }
+      })
+      .catch(() => {
+        setAdminUnlocked(false);
+      })
+      .finally(() => {
+        setAuthChecked(true);
+      });
+  }, []);
 
   useEffect(() => {
-    if (!bundle?.venue.id) return;
+    if (!adminUnlocked) return;
+    setBackendMode(getBackendMode());
+    void loadAll();
+  }, [adminUnlocked, loadAll]);
+
+  useEffect(() => {
+    if (!adminUnlocked || !bundle?.venue.id) return;
     const unsub = subscribeVenueRealtime(bundle.venue.id, () => {
       void loadAll(bundle.venue.slug);
     });
@@ -133,7 +156,31 @@ function PanelInner() {
       unsub();
       window.clearInterval(pollId);
     };
-  }, [bundle?.venue.id, bundle?.venue.slug, loadAll]);
+  }, [adminUnlocked, bundle?.venue.id, bundle?.venue.slug, loadAll]);
+
+  const handleLockAdmin = async () => {
+    await fetch("/api/admin-auth", { method: "DELETE" }).catch(() => {});
+    setAdminUnlocked(false);
+    setBundle(null);
+    setVenues([]);
+  };
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#0B0B0D] text-xs uppercase tracking-[0.22em] text-white/55">
+        MİNARE · Güvenlik Kontrolü
+      </div>
+    );
+  }
+
+  if (!adminUnlocked) {
+    return (
+      <AdminLockGate
+        pinLength={adminPinLength}
+        onUnlock={() => setAdminUnlocked(true)}
+      />
+    );
+  }
 
   const pendingCallsCount =
     bundle?.waiterCalls.filter((c) => c.status === "pending").length || 0;
@@ -231,29 +278,49 @@ function PanelInner() {
                   </Link>
                 </>
               )}
+
+              <button
+                type="button"
+                onClick={handleLockAdmin}
+                title="Yönetici Panelini Kilitle"
+                className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#5C544B]"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Kilitle
+              </button>
             </div>
 
             {/* Mobile right actions (Row 1 — never wraps awkwardly) */}
-            {bundle && (
-              <div className="flex items-center gap-1.5 sm:hidden">
-                <button
-                  type="button"
-                  onClick={() => setHandoffOpen(true)}
-                  className="btn-luxury-soft inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold"
-                >
-                  <Send className="h-3 w-3 text-[#9D7035]" />
-                  Teslim Et
-                </button>
-                <Link
-                  href={`/m/${bundle.venue.slug}?masa=07`}
-                  target="_blank"
-                  className="btn-luxury-dark inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold"
-                >
-                  Menü
-                  <ArrowUpRight className="h-3 w-3 text-[#D7AD6A]" />
-                </Link>
-              </div>
-            )}
+            <div className="flex items-center gap-1.5 sm:hidden">
+              {bundle && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setHandoffOpen(true)}
+                    className="btn-luxury-soft inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    <Send className="h-3 w-3 text-[#9D7035]" />
+                    Teslim Et
+                  </button>
+                  <Link
+                    href={`/m/${bundle.venue.slug}?masa=07`}
+                    target="_blank"
+                    className="btn-luxury-dark inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold"
+                  >
+                    Menü
+                    <ArrowUpRight className="h-3 w-3 text-[#D7AD6A]" />
+                  </Link>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={handleLockAdmin}
+                aria-label="Paneli Kilitle"
+                className="btn-luxury-soft flex h-8 w-8 items-center justify-center rounded-full text-[#5C544B]"
+              >
+                <Lock className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
           {/* Mobile Row 2: Unified Venue Selector + Burnished Brass "+ Yeni" */}
