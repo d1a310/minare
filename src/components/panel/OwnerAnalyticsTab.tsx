@@ -4,17 +4,22 @@ import React, { useMemo } from "react";
 import {
   Award,
   BellRing,
+  Check,
   Clock,
   Eye,
   Flame,
+  ShieldCheck,
   Sparkles,
+  Star,
   TrendingUp,
 } from "lucide-react";
+import { markFeedbackRead } from "@/lib/store";
 import { WAITER_REQUEST_LABELS } from "@/lib/themes";
 import type { VenueBundle, WaiterRequestType } from "@/lib/types";
 
 interface OwnerAnalyticsTabProps {
   bundle: VenueBundle;
+  onRefresh?: () => Promise<void>;
 }
 
 function formatSeconds(sec: number): string {
@@ -24,8 +29,27 @@ function formatSeconds(sec: number): string {
   return rem > 0 ? `${min} dk ${rem} sn` : `${min} dk`;
 }
 
-export function OwnerAnalyticsTab({ bundle }: OwnerAnalyticsTabProps) {
+export function OwnerAnalyticsTab({ bundle, onRefresh }: OwnerAnalyticsTabProps) {
   const { venue, items, waiterCalls } = bundle;
+  const feedbacks = useMemo(() => bundle.feedbacks || [], [bundle.feedbacks]);
+
+  const feedbackSummary = useMemo(() => {
+    const googleRouted = feedbacks.filter((f) => f.routed_to_google).length;
+    const privateItems = feedbacks.filter((f) => !f.routed_to_google);
+    const unreadPrivate = privateItems.filter((f) => f.status === "new").length;
+    const avg =
+      feedbacks.length > 0
+        ? (
+            feedbacks.reduce((acc, f) => acc + f.rating, 0) / feedbacks.length
+          ).toFixed(1)
+        : "4.9";
+    return { googleRouted, privateItems, unreadPrivate, avg };
+  }, [feedbacks]);
+
+  const handleMarkRead = async (fbId: string) => {
+    await markFeedbackRead(venue.id, fbId);
+    if (onRefresh) await onRefresh();
+  };
 
   const topItems = useMemo(() => {
     return [...items]
@@ -301,6 +325,105 @@ export function OwnerAnalyticsTab({ bundle }: OwnerAnalyticsTabProps) {
               ve Google 5 yıldız yorum oranını belirgin biçimde yükseltir.
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Smart Google 5-Star Review Shield — Private Manager Inbox */}
+      <div className="card-luxury rounded-[26px] p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9E7B47]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Akıllı Google 5 Yıldız Kalkanı
+            </p>
+            <h3 className="font-serif-editorial mt-0.5 text-2xl font-semibold">
+              Misafir Memnuniyeti &amp; Gizli Yönetici Kutusu
+            </h3>
+            <p className="mt-1 text-xs text-[#6E6D6A]">
+              4–5 yıldız veren misafirler Google Maps&apos;e yönlendirilir; 1–3
+              yıldız verenlerin notları Google&apos;a düşmeden gizlice burada
+              toplanır.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F8F7F4] px-3.5 py-1.5 font-mono text-xs font-bold text-[#111111]">
+              <Star className="h-3.5 w-3.5 fill-[#CFA566] text-[#CFA566]" />
+              {feedbackSummary.avg} / 5.0
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3.5 py-1.5 text-xs font-semibold text-emerald-800">
+              Google&apos;a Yönlenen: {feedbackSummary.googleRouted}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          {feedbackSummary.privateItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-black/12 bg-[#F8F7F4] p-6 text-center text-xs text-[#6E6D6A]">
+              Şu ana kadar düşük puanlı gizli geri bildirim yok — misafir
+              memnuniyetiniz harika gidiyor!
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {feedbackSummary.privateItems.map((fb) => (
+                <div
+                  key={fb.id}
+                  className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${
+                    fb.status === "new"
+                      ? "border-[#9E7B47]/45 bg-[#FFFDF8]"
+                      : "border-black/[0.07] bg-[#F8F7F4] opacity-75"
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-0.5 text-[#CFA566]">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            className={`h-3.5 w-3.5 ${
+                              n <= fb.rating ? "fill-current" : "opacity-25"
+                            }`}
+                          />
+                        ))}
+                      </span>
+                      <span className="rounded-full bg-[#111111] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {fb.table_label}
+                      </span>
+                      {fb.contact && (
+                        <span className="text-xs font-semibold text-[#111111]">
+                          · {fb.contact}
+                        </span>
+                      )}
+                      {fb.status === "new" && (
+                        <span className="rounded-full bg-amber-500/18 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                          YENİ NOT
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs leading-relaxed text-[#2C2A27]">
+                      {fb.comment || "Yorum yazılmadı."}
+                    </p>
+                  </div>
+
+                  {fb.status === "new" ? (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkRead(fb.id)}
+                      className="btn-luxury-dark inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                    >
+                      <Check className="h-3.5 w-3.5 text-[#CFA566]" />
+                      İlgilenildi
+                    </button>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700">
+                      <Check className="h-3.5 w-3.5" />
+                      İncelendi
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

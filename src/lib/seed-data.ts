@@ -150,6 +150,30 @@ export const SEED_BUNDLES: VenueBundle[] = [
         resolved_at: null,
       },
     ],
+    feedbacks: [
+      {
+        id: "51111111-1111-4111-8111-111111111101",
+        venue_id: "11111111-1111-4111-8111-111111111101",
+        table_label: "Masa 04",
+        rating: 5,
+        comment: "",
+        contact: "",
+        routed_to_google: true,
+        status: "read",
+        created_at: new Date(Date.now() - 3_600_000).toISOString(),
+      },
+      {
+        id: "51111111-1111-4111-8111-111111111102",
+        venue_id: "11111111-1111-4111-8111-111111111101",
+        table_label: "Masa 11",
+        rating: 3,
+        comment: "Etler efsaneydi ama sıcak çay servisi biraz geç geldi, bilginiz olsun.",
+        contact: "Mert Bey",
+        routed_to_google: false,
+        status: "new",
+        created_at: new Date(Date.now() - 1_200_000).toISOString(),
+      },
+    ],
   },
 
   // =========================================================================

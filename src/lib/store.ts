@@ -9,7 +9,9 @@ import {
 import type {
   BulkPriceResult,
   Category,
+  GuestFeedback,
   MenuItem,
+  ParsedBulkCategory,
   Venue,
   VenueBundle,
   VenueConcept,
@@ -190,7 +192,7 @@ export async function getVenueBundleBySlug(slug: string): Promise<VenueBundle | 
       .maybeSingle();
 
     if (!error && venue) {
-      const [catsRes, itemsRes, callsRes] = await Promise.all([
+      const [catsRes, itemsRes, callsRes, fbRes] = await Promise.all([
         sb
           .from("categories")
           .select("*")
@@ -207,7 +209,24 @@ export async function getVenueBundleBySlug(slug: string): Promise<VenueBundle | 
           .eq("venue_id", venue.id)
           .order("created_at", { ascending: false })
           .limit(40),
+        sb
+          .from("guest_feedback")
+          .select("*")
+          .eq("venue_id", venue.id)
+          .order("created_at", { ascending: false })
+          .limit(40),
       ]);
+
+      // Merge any local fallback feedbacks if guest_feedback table isn't migrated yet
+      let feedbacks: GuestFeedback[] = [];
+      if (!fbRes.error && fbRes.data) {
+        feedbacks = fbRes.data as GuestFeedback[];
+      } else {
+        const localMatch = readLocalStore().bundles.find(
+          (b) => b.venue.id === venue.id || b.venue.slug === slug
+        );
+        feedbacks = localMatch?.feedbacks || [];
+      }
 
       return {
         venue: venue as Venue,
@@ -219,6 +238,7 @@ export async function getVenueBundleBySlug(slug: string): Promise<VenueBundle | 
           allergens: it.allergens || [],
         })),
         waiterCalls: (callsRes.data || []) as WaiterCall[],
+        feedbacks,
       };
     }
   }
@@ -297,6 +317,7 @@ export async function createVenueQuick(input: {
     categories: starter.categories,
     items: starter.items,
     waiterCalls: [],
+    feedbacks: [],
   };
 
   const sb = getSupabaseClient();
@@ -788,6 +809,253 @@ export async function resolveWaiterCall(
   }
 }
 
+export async function createGuestFeedback(input: {
+  venueId: string;
+  venueSlug: string;
+  tableLabel: string;
+  rating: number;
+  comment?: string;
+  contact?: string;
+  routedToGoogle: boolean;
+}): Promise<GuestFeedback> {
+  const fb: GuestFeedback = {
+    id: safeUUID(),
+    venue_id: input.venueId,
+    table_label: input.tableLabel.trim() || "Masa 01",
+    rating: Math.max(1, Math.min(5, Math.round(input.rating))),
+    comment: input.comment?.trim() || "",
+    contact: input.contact?.trim() || "",
+    routed_to_google: input.routedToGoogle,
+    status: input.routedToGoogle ? "read" : "new",
+    created_at: new Date().toISOString(),
+  };
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { error } = await sb.from("guest_feedback").insert(fb);
+    if (!error) {
+      lastSupabaseError = null;
+      return fb;
+    }
+  }
+
+  const local = readLocalStore();
+  let target = local.bundles.find((b) => b.venue.id === input.venueId);
+  if (!target) {
+    target = local.bundles.find((b) => b.venue.slug === input.venueSlug);
+  }
+  if (target) {
+    target.feedbacks = [fb, ...(target.feedbacks || [])];
+    writeLocalStore(local, input.venueSlug, "update");
+  }
+  return fb;
+}
+
+export async function markFeedbackRead(
+  venueId: string,
+  feedbackId: string
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { error } = await sb
+      .from("guest_feedback")
+      .update({ status: "read" })
+      .eq("id", feedbackId);
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target && target.feedbacks) {
+    const item = target.feedbacks.find((f) => f.id === feedbackId);
+    if (item) {
+      item.status = "read";
+      writeLocalStore(local, target.venue.slug, "update");
+    }
+  }
+}
+
+export function parseBulkMenuText(rawText: string): {
+  categories: ParsedBulkCategory[];
+  totalItems: number;
+} {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const categories: ParsedBulkCategory[] = [];
+  let current: ParsedBulkCategory | null = null;
+
+  const ensureCategory = (name: string) => {
+    const clean = name.replace(/^[#*\-•]+\s*/, "").replace(/:+$/, "").trim();
+    const label = clean || "Menü Seçkisi";
+    const existing = categories.find(
+      (c) => c.name.toLowerCase() === label.toLowerCase()
+    );
+    if (existing) {
+      current = existing;
+      return existing;
+    }
+    const created: ParsedBulkCategory = { name: label, items: [] };
+    categories.push(created);
+    current = created;
+    return created;
+  };
+
+  for (const line of lines) {
+    // Explicit category heading (# Heading, == Heading ==, or ends with :)
+    if (/^(#{1,3}\s+|==\s*)/.test(line) || (/^[^0-9]+:$/.test(line) && line.length <= 48)) {
+      ensureCategory(line.replace(/^==\s*|\s*==$/g, ""));
+      continue;
+    }
+
+    // Optional description after | or //
+    let mainPart = line;
+    let description = "";
+    const pipeIdx = line.indexOf("|");
+    if (pipeIdx > 0) {
+      mainPart = line.slice(0, pipeIdx).trim();
+      description = line.slice(pipeIdx + 1).trim();
+    }
+
+    // Extract price near the end: e.g. "Adana Kebap - 420 TL", "Latte 165₺", "Çay: 45"
+    const priceMatch = mainPart.match(
+      /(?:[-–—:·.\s]+)(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:₺|tl|TL|TRY|try|€|\$)?\s*$/
+    );
+
+    if (priceMatch) {
+      const priceNum = Number(priceMatch[1].replace(",", "."));
+      const rawName = mainPart
+        .slice(0, priceMatch.index)
+        .replace(/^[\d]+[.)]\s*/, "")
+        .replace(/[-–—:·.\s]+$/, "")
+        .trim();
+
+      if (rawName && Number.isFinite(priceNum) && priceNum >= 0) {
+        const cat = current || ensureCategory("Yeni Eklenenler");
+        cat.items.push({
+          name: rawName,
+          price: Math.round(priceNum),
+          description,
+        });
+        continue;
+      }
+    }
+
+    // Standalone short line without digits -> treat as a category header
+    if (!/\d/.test(line) && line.length <= 42) {
+      ensureCategory(line);
+    }
+  }
+
+  const nonEmpty = categories.filter((c) => c.items.length > 0);
+  const totalItems = nonEmpty.reduce((acc, c) => acc + c.items.length, 0);
+  return { categories: nonEmpty, totalItems };
+}
+
+export async function bulkImportMenu(
+  venue: Venue,
+  existingCategories: Category[],
+  parsedCategories: ParsedBulkCategory[]
+): Promise<{ addedCategories: number; addedItems: number }> {
+  const catMap = new Map<string, string>();
+  for (const c of existingCategories) {
+    catMap.set(c.name_tr.trim().toLowerCase(), c.id);
+  }
+
+  let addedCategories = 0;
+  let addedItems = 0;
+  const newCategories: Category[] = [];
+  const newItems: MenuItem[] = [];
+  let catOrder = existingCategories.length + 1;
+
+  for (const group of parsedCategories) {
+    const key = group.name.trim().toLowerCase();
+    let catId = catMap.get(key);
+    if (!catId) {
+      catId = safeUUID();
+      catMap.set(key, catId);
+      newCategories.push({
+        id: catId,
+        venue_id: venue.id,
+        name_tr: group.name.trim(),
+        name_en: group.name.trim(),
+        start_hour: null,
+        end_hour: null,
+        sort_order: catOrder++,
+      });
+      addedCategories += 1;
+    }
+
+    group.items.forEach((it, idx) => {
+      newItems.push({
+        id: safeUUID(),
+        venue_id: venue.id,
+        category_id: catId!,
+        name_tr: it.name,
+        name_en: it.name,
+        description_tr: it.description,
+        description_en: it.description,
+        price: it.price,
+        image_url: venue.hero_image,
+        is_available: true,
+        is_featured: false,
+        prep_minutes: 10,
+        calories: null,
+        tags: [],
+        allergens: [],
+        pairing_item_id: null,
+        view_count: 0,
+        sort_order: idx + 1,
+      });
+      addedItems += 1;
+    });
+  }
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    if (newCategories.length > 0) {
+      const { error: cErr } = await sb.from("categories").insert(newCategories);
+      if (cErr && (cErr.message.includes("start_hour") || cErr.message.includes("end_hour"))) {
+        await sb.from("categories").insert(
+          newCategories.map((c) => ({
+            id: c.id,
+            venue_id: c.venue_id,
+            name_tr: c.name_tr,
+            name_en: c.name_en,
+            sort_order: c.sort_order,
+          }))
+        );
+      }
+    }
+    if (newItems.length > 0) {
+      const { error: iErr } = await sb.from("menu_items").insert(newItems);
+      if (iErr && iErr.message.includes("view_count")) {
+        await sb.from("menu_items").insert(
+          newItems.map((it) => {
+            const copy = { ...it };
+            delete copy.view_count;
+            return copy;
+          })
+        );
+      }
+    }
+    return { addedCategories, addedItems };
+  }
+
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venue.id);
+  if (target) {
+    target.categories.push(...newCategories);
+    target.items.push(...newItems);
+    writeLocalStore(local, target.venue.slug, "update");
+  }
+  return { addedCategories, addedItems };
+}
+
 export function subscribeVenueRealtime(
   venueId: string,
   onChange: (event?: "waiter_call_insert" | "update") => void
@@ -844,6 +1112,16 @@ export function subscribeVenueRealtime(
           schema: "public",
           table: "venues",
           filter: `id=eq.${venueId}`,
+        },
+        () => onChange("update")
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "guest_feedback",
+          filter: `venue_id=eq.${venueId}`,
         },
         () => onChange("update")
       )

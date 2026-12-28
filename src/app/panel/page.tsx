@@ -445,7 +445,10 @@ function PanelInner() {
             )}
 
             {activeTab === "analytics" && (
-              <OwnerAnalyticsTab bundle={bundle} />
+              <OwnerAnalyticsTab
+                bundle={bundle}
+                onRefresh={() => loadAll(bundle.venue.slug)}
+              />
             )}
           </>
         )}

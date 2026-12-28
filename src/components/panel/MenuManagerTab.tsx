@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Camera,
   Check,
+  ClipboardPaste,
   Clock,
   Loader2,
   Pencil,
@@ -29,6 +30,7 @@ import { safeUUID } from "@/lib/uuid";
 import { TAG_LABELS } from "@/lib/themes";
 import type { Category, MenuItem, MenuTag, Venue } from "@/lib/types";
 import { ModalSheet } from "../ModalSheet";
+import { BulkImportMenuModal } from "./BulkImportMenuModal";
 
 interface MenuManagerTabProps {
   venue: Venue;
@@ -77,8 +79,9 @@ export function MenuManagerTab({
   const [catStartHour, setCatStartHour] = useState<number | null>(null);
   const [catEndHour, setCatEndHour] = useState<number | null>(null);
 
-  // Item modal
+  // Item modal & Bulk text importer
   const [editingItem, setEditingItem] = useState<Partial<MenuItem> | null>(null);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [savingItem, setSavingItem] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [uploadMeta, setUploadMeta] = useState<string | null>(null);
@@ -263,6 +266,14 @@ export function MenuManagerTab({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setBulkImportOpen(true)}
+            className="btn-luxury-brass inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5" />
+            Toplu Yapıştır
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -966,6 +977,13 @@ export function MenuManagerTab({
           </form>
         )}
       </ModalSheet>
+      <BulkImportMenuModal
+        open={bulkImportOpen}
+        onClose={() => setBulkImportOpen(false)}
+        venue={venue}
+        existingCategories={categories}
+        onImported={onRefresh}
+      />
     </div>
   );
 }

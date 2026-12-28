@@ -77,14 +77,36 @@ export interface WaiterCall {
   resolved_at?: string | null;
 }
 
+export interface GuestFeedback {
+  id: string;
+  venue_id: string;
+  table_label: string;
+  rating: number;
+  comment: string;
+  contact?: string;
+  routed_to_google: boolean;
+  status: "new" | "read";
+  created_at: string;
+}
+
 export interface VenueBundle {
   venue: Venue;
   categories: Category[];
   items: MenuItem[];
   waiterCalls: WaiterCall[];
+  feedbacks?: GuestFeedback[];
 }
 
 export interface BulkPriceResult {
   updatedCount: number;
   previousPrices: Record<string, number>;
+}
+
+export interface ParsedBulkCategory {
+  name: string;
+  items: {
+    name: string;
+    price: number;
+    description: string;
+  }[];
 }

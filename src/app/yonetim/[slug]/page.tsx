@@ -364,7 +364,9 @@ export default function ClientOwnerPortalPage({
           />
         )}
 
-        {activeTab === "analytics" && <OwnerAnalyticsTab bundle={bundle} />}
+        {activeTab === "analytics" && (
+          <OwnerAnalyticsTab bundle={bundle} onRefresh={loadVenue} />
+        )}
       </main>
 
       {/* Apple Liquid Glass Floating Mobile Dock */}

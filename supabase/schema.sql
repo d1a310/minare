@@ -91,6 +91,22 @@ create table if not exists public.waiter_calls (
 create index if not exists idx_waiter_calls_venue_status
   on public.waiter_calls (venue_id, status, created_at desc);
 
+-- 5. AKILLI GOOGLE 5 YILDIZ KALKANI — GİZLİ MİSAFİR GERİ BİLDİRİMLERİ
+create table if not exists public.guest_feedback (
+  id uuid primary key default gen_random_uuid(),
+  venue_id uuid not null references public.venues(id) on delete cascade,
+  table_label text not null default 'Masa 01',
+  rating integer not null check (rating >= 1 and rating <= 5),
+  comment text not null default '',
+  contact text not null default '',
+  routed_to_google boolean not null default false,
+  status text not null default 'new' check (status in ('new', 'read')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_guest_feedback_venue_created
+  on public.guest_feedback (venue_id, created_at desc);
+
 -- ============================================================================
 -- ROW LEVEL SECURITY (RLS)
 -- ============================================================================
@@ -98,6 +114,7 @@ alter table public.venues enable row level security;
 alter table public.categories enable row level security;
 alter table public.menu_items enable row level security;
 alter table public.waiter_calls enable row level security;
+alter table public.guest_feedback enable row level security;
 
 -- Not: Yarınki hızlı saha demosu ve anında mekan kurulumu için anon/authenticated
 -- erişimi açıktır. Prodüksiyonda her işletmeye Supabase Auth hesabı bağladığınızda
@@ -127,6 +144,15 @@ create policy "Manage waiter calls"
 create policy "Delete waiter calls"
   on public.waiter_calls for delete to anon, authenticated using (true);
 
+create policy "Public read guest feedback"
+  on public.guest_feedback for select to anon, authenticated using (true);
+create policy "Public create guest feedback"
+  on public.guest_feedback for insert to anon, authenticated with check (true);
+create policy "Manage guest feedback"
+  on public.guest_feedback for update to anon, authenticated using (true) with check (true);
+create policy "Delete guest feedback"
+  on public.guest_feedback for delete to anon, authenticated using (true);
+
 -- ============================================================================
 -- SUPABASE REALTIME (Anlık Garson Çağrısı & Canlı Menü Senkronizasyonu)
 -- ============================================================================
@@ -149,6 +175,12 @@ begin
     where pubname = 'supabase_realtime' and tablename = 'venues'
   ) then
     alter publication supabase_realtime add table public.venues;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'guest_feedback'
+  ) then
+    alter publication supabase_realtime add table public.guest_feedback;
   end if;
 end $$;
 

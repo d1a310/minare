@@ -13,11 +13,14 @@ import {
   Megaphone,
   Navigation,
   Phone,
+  Plus,
+  ReceiptText,
   Search,
   Share2,
   Sparkles,
   Star,
   UtensilsCrossed,
+  Wand2,
   Wifi,
   X,
 } from "lucide-react";
@@ -46,6 +49,10 @@ import type {
 } from "@/lib/types";
 import { ModalSheet } from "./ModalSheet";
 import { MinareLogo } from "./MinareLogo";
+import { ChefStoriesBar } from "./menu/ChefStoriesBar";
+import { ChefMatchmakerModal } from "./menu/ChefMatchmakerModal";
+import { ReviewShieldModal } from "./menu/ReviewShieldModal";
+import { TableTrayModal } from "./menu/TableTrayModal";
 
 interface GuestMenuExperienceProps {
   slug: string;
@@ -90,10 +97,14 @@ export function GuestMenuExperience({
   const [callSuccess, setCallSuccess] = useState<string | null>(null);
   const [callError, setCallError] = useState<string | null>(null);
 
-  // Wi-Fi popover & Share state
+  // Wi-Fi popover, Share, Table Tray, Matchmaker & Review Shield state
   const [wifiOpen, setWifiOpen] = useState(false);
   const [wifiCopied, setWifiCopied] = useState(false);
   const [sharedCopied, setSharedCopied] = useState(false);
+  const [trayQuantities, setTrayQuantities] = useState<Record<string, number>>({});
+  const [trayOpen, setTrayOpen] = useState(false);
+  const [matchmakerOpen, setMatchmakerOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   const loadBundle = useCallback(async () => {
     const data = await getVenueBundleBySlug(slug);
@@ -202,6 +213,51 @@ export function GuestMenuExperience({
       }
     },
     [bundle, embedded]
+  );
+
+  const handleChangeTrayQty = useCallback((itemId: string, delta: number) => {
+    setTrayQuantities((prev) => {
+      const nextQty = Math.max(0, (prev[itemId] || 0) + delta);
+      if (nextQty === 0) {
+        const copy = { ...prev };
+        delete copy[itemId];
+        return copy;
+      }
+      return { ...prev, [itemId]: nextQty };
+    });
+  }, []);
+
+  const handleAddToTray = useCallback(
+    (item: MenuItem) => {
+      if (!item.is_available) return;
+      handleChangeTrayQty(item.id, 1);
+    },
+    [handleChangeTrayQty]
+  );
+
+  const traySummary = useMemo(() => {
+    if (!bundle) return { count: 0, total: 0 };
+    let count = 0;
+    let total = 0;
+    for (const item of bundle.items) {
+      const qty = trayQuantities[item.id] || 0;
+      if (qty > 0) {
+        count += qty;
+        total += item.price * qty;
+      }
+    }
+    return { count, total };
+  }, [bundle, trayQuantities]);
+
+  const openWaiterWithNote = useCallback(
+    (note: string, type: WaiterRequestType = "order") => {
+      setRequestType(type);
+      setWaiterNote(note);
+      setCallSuccess(null);
+      setCallError(null);
+      setWaiterOpen(true);
+    },
+    []
   );
 
   const pairedItem = useMemo(() => {
@@ -314,6 +370,45 @@ export function GuestMenuExperience({
   const layout = theme.layout;
   const formatPrice = (price: number) =>
     `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(price)} ${venue.currency}`;
+
+  // Subtle semantic quick-add button rendered as a sibling inside each card container
+  const renderQuickAddBtn = (item: MenuItem, positionClass: string) => {
+    if (!item.is_available) return null;
+    const qty = trayQuantities[item.id] || 0;
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleAddToTray(item);
+        }}
+        aria-label={`${item.name_tr} listeme ekle`}
+        className={`absolute z-10 inline-flex items-center justify-center font-mono text-[11px] font-bold shadow-md backdrop-blur-md transition-all duration-150 active:scale-90 ${
+          qty > 0 ? "h-7 gap-0.5 px-2" : "h-7 w-7"
+        } ${positionClass}`}
+        style={{
+          borderRadius: layout === "swiss" ? "4px" : "999px",
+          backgroundColor:
+            qty > 0
+              ? theme.accent
+              : theme.isDark
+                ? "rgba(18,18,20,0.78)"
+                : "rgba(255,255,255,0.92)",
+          color: qty > 0 ? theme.accentInk : theme.ink,
+          border: `1px solid ${qty > 0 ? theme.accent : theme.border}`,
+        }}
+      >
+        {qty > 0 ? (
+          <>
+            <Check className="h-3 w-3 stroke-[3]" />
+            {qty}
+          </>
+        ) : (
+          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+        )}
+      </button>
+    );
+  };
 
   // Reusable floating top utility strip (adapts cleanly to dark/light header)
   const renderUtilityBar = (overPhoto: boolean) => (
@@ -755,6 +850,25 @@ export function GuestMenuExperience({
       )}
 
       {/* ================================================================
+          1.7 CHEF'S STORIES (INSTAGRAM-STYLE INTERACTIVE STORY RINGS)
+         ================================================================ */}
+      {!searchQuery && activeCategoryId === "all" && activeTag === "all" && (
+        <ChefStoriesBar
+          venue={venue}
+          items={bundle.items}
+          theme={theme}
+          lang={lang}
+          trayQuantities={trayQuantities}
+          onAddToTray={handleAddToTray}
+          onAskWaiter={(item) =>
+            openWaiterWithNote(`${item.name_tr} hakkında / sipariş`)
+          }
+          onOpenDetail={handleOpenDish}
+          embedded={embedded}
+        />
+      )}
+
+      {/* ================================================================
           2. SIGNATURE HIGHLIGHTS CAROUSEL (Tailored to Theme)
          ================================================================ */}
       {featuredItems.length > 0 &&
@@ -964,8 +1078,23 @@ export function GuestMenuExperience({
           })}
         </nav>
 
-        {/* Micro dietary chips */}
+        {/* Micro dietary chips + Chef Matchmaker trigger */}
         <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto px-5">
+          <button
+            type="button"
+            onClick={() => setMatchmakerOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 border px-3 py-1.5 text-[11px] font-bold transition-all duration-150 hover:brightness-105 active:scale-94"
+            style={{
+              borderRadius: theme.radiusPill,
+              backgroundColor: theme.accent,
+              borderColor: theme.accent,
+              color: theme.accentInk,
+              boxShadow: `0 6px 16px -6px ${theme.accent}99`,
+            }}
+          >
+            <Wand2 className="h-3 w-3" />
+            {lang === "tr" ? "Şef Önersin" : "Chef Pick"}
+          </button>
           {FILTER_TAGS.map((tag) => {
             const active = activeTag === tag;
             return (
@@ -1138,11 +1267,12 @@ export function GuestMenuExperience({
                   {items.map((item) => {
                     const soldOut = !item.is_available;
                     return (
+                      <div key={item.id} className="relative">
+                      {renderQuickAddBtn(item, "right-2 top-2")}
                       <button
-                        key={item.id}
                         type="button"
                         onClick={() => handleOpenDish(item)}
-                        className={`group flex flex-col overflow-hidden border text-left shadow-[0_8px_24px_-14px_rgba(31,24,20,0.2)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
+                        className={`group flex h-full w-full flex-col overflow-hidden border text-left shadow-[0_8px_24px_-14px_rgba(31,24,20,0.2)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                           soldOut ? "opacity-55" : ""
                         }`}
                         style={{
@@ -1201,6 +1331,7 @@ export function GuestMenuExperience({
                           </span>
                         </div>
                       </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1219,16 +1350,14 @@ export function GuestMenuExperience({
                   {items.map((item, idx) => {
                     const soldOut = !item.is_available;
                     return (
+                      <div key={item.id} className="relative" style={{ borderColor: "rgba(11,11,11,0.16)" }}>
+                      {renderQuickAddBtn(item, "right-1.5 top-5")}
                       <button
-                        key={item.id}
                         type="button"
                         onClick={() => handleOpenDish(item)}
                         className={`group flex w-full items-center gap-3.5 py-3.5 text-left transition active:opacity-75 ${
                           soldOut ? "opacity-50" : ""
                         }`}
-                        style={{
-                          borderColor: "rgba(11,11,11,0.16)",
-                        }}
                       >
                         <span
                           className="w-6 shrink-0 font-mono text-xs font-bold"
@@ -1290,6 +1419,7 @@ export function GuestMenuExperience({
                           </div>
                         )}
                       </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1301,8 +1431,9 @@ export function GuestMenuExperience({
                   {items.map((item) => {
                     const soldOut = !item.is_available;
                     return (
+                      <div key={item.id} className="relative">
+                      {renderQuickAddBtn(item, "right-3 top-3")}
                       <button
-                        key={item.id}
                         type="button"
                         onClick={() => handleOpenDish(item)}
                         className={`group block w-full overflow-hidden border text-left shadow-[0_16px_38px_-18px_rgba(0,0,0,0.65)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
@@ -1377,6 +1508,7 @@ export function GuestMenuExperience({
                           </p>
                         </div>
                       </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1388,8 +1520,9 @@ export function GuestMenuExperience({
                   {items.map((item) => {
                     const soldOut = !item.is_available;
                     return (
+                      <div key={item.id} className="relative">
+                      {renderQuickAddBtn(item, "right-3 top-3")}
                       <button
-                        key={item.id}
                         type="button"
                         onClick={() => handleOpenDish(item)}
                         className={`group flex w-full items-center gap-4 border p-3.5 text-left shadow-[0_10px_28px_-16px_rgba(163,72,94,0.22)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
@@ -1416,7 +1549,7 @@ export function GuestMenuExperience({
                             />
                           </div>
                         )}
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 pr-6">
                           <h3 className={`${theme.displayFontClass} text-xl font-semibold leading-tight`}>
                             {lang === "tr"
                               ? item.name_tr
@@ -1450,6 +1583,7 @@ export function GuestMenuExperience({
                           </div>
                         </div>
                       </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1461,8 +1595,12 @@ export function GuestMenuExperience({
                   {items.map((item) => {
                     const soldOut = !item.is_available;
                     return (
+                      <div key={item.id} className="relative" style={layout === "michelin" ? { borderColor: theme.border } : undefined}>
+                      {renderQuickAddBtn(
+                        item,
+                        layout === "michelin" ? "right-1.5 top-5" : "right-5 top-5"
+                      )}
                       <button
-                        key={item.id}
                         type="button"
                         onClick={() => handleOpenDish(item)}
                         className={`group flex w-full items-stretch gap-3.5 text-left transition-all duration-200 active:scale-[0.985] ${
@@ -1472,7 +1610,7 @@ export function GuestMenuExperience({
                         } ${soldOut ? "opacity-55" : ""}`}
                         style={
                           layout === "michelin"
-                            ? { borderColor: theme.border }
+                            ? undefined
                             : {
                                 backgroundColor: theme.surface,
                                 borderColor: theme.border,
@@ -1565,6 +1703,7 @@ export function GuestMenuExperience({
                           </div>
                         )}
                       </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1574,6 +1713,51 @@ export function GuestMenuExperience({
           })
         )}
       </main>
+
+      {/* ================================================================
+          4.8 SMART GOOGLE 5-STAR REVIEW SHIELD CARD
+         ================================================================ */}
+      <div className="mx-5 mt-8">
+        <button
+          type="button"
+          onClick={() => setReviewOpen(true)}
+          className={`flex w-full items-center justify-between gap-3 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
+            layout === "swiss" ? "border-2" : "border"
+          }`}
+          style={{
+            borderRadius: theme.radiusCard,
+            backgroundColor: theme.surface,
+            borderColor: layout === "swiss" ? theme.ink : theme.border,
+          }}
+        >
+          <div>
+            <div className="flex items-center gap-0.5" style={{ color: theme.accent }}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Star key={n} className="h-3.5 w-3.5 fill-current" />
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs font-bold">
+              {lang === "tr"
+                ? "Deneyiminizi 10 Saniyede Puanlayın"
+                : "Rate Your Visit in 10 Seconds"}
+            </p>
+            <p className="mt-0.5 text-[11px]" style={{ color: theme.inkMuted }}>
+              {lang === "tr"
+                ? "Görüşleriniz şefimiz ve ekibimiz için çok değerli"
+                : "Your feedback goes straight to our team"}
+            </p>
+          </div>
+          <span
+            className="shrink-0 rounded-full px-3.5 py-2 text-[11px] font-bold"
+            style={{
+              backgroundColor: theme.badgeBg,
+              color: theme.accent,
+            }}
+          >
+            {lang === "tr" ? "Puanla" : "Rate"}
+          </span>
+        </button>
+      </div>
 
       {/* ================================================================
           5. VENUE FOOTER & QUICK ACTION PILLS
@@ -1641,22 +1825,19 @@ export function GuestMenuExperience({
               {lang === "tr" ? "Yol Tarifi" : "Directions"}
             </a>
           )}
-          {venue.google_review_url && (
-            <a
-              href={venue.google_review_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition active:scale-95"
-              style={{
-                borderColor: theme.border,
-                backgroundColor: theme.surface,
-                color: theme.ink,
-              }}
-            >
-              <Star className="h-3.5 w-3.5" style={{ color: theme.accent }} />
-              {lang === "tr" ? "Puanla" : "Rate Us"}
-            </a>
-          )}
+          <button
+            type="button"
+            onClick={() => setReviewOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition active:scale-95"
+            style={{
+              borderColor: theme.border,
+              backgroundColor: theme.surface,
+              color: theme.ink,
+            }}
+          >
+            <Star className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+            {lang === "tr" ? "Puanla" : "Rate Us"}
+          </button>
           <button
             type="button"
             onClick={handleShareMenu}
@@ -1691,13 +1872,37 @@ export function GuestMenuExperience({
       </footer>
 
       {/* ================================================================
-          6. FLOATING APPLE LIQUID-GLASS "GARSON ÇAĞIR" CONCIERGE DOCK
+          6. FLOATING APPLE LIQUID-GLASS CONCIERGE & TABLE TRAY DOCK
          ================================================================ */}
       <div
         className={`${
           embedded ? "sticky bottom-4" : "fixed bottom-5"
-        } inset-x-0 z-20 mx-auto flex max-w-[460px] justify-center px-4 pointer-events-none`}
+        } inset-x-0 z-20 mx-auto flex max-w-[460px] items-center justify-center gap-2 px-4 pointer-events-none`}
       >
+        {traySummary.count > 0 && (
+          <button
+            type="button"
+            onClick={() => setTrayOpen(true)}
+            className="pointer-events-auto flex shrink-0 items-center gap-2 px-3.5 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.96]"
+            style={{
+              borderRadius: layout === "swiss" ? "10px" : "999px",
+              backgroundColor: theme.accent,
+              color: theme.accentInk,
+              boxShadow: `inset 0 0.5px 0 rgba(255,255,255,0.45), 0 18px 36px -12px ${theme.accent}AA`,
+            }}
+          >
+            <ReceiptText className="h-4 w-4 shrink-0" />
+            <span className="leading-tight">
+              <span className="block text-[11px] font-bold">
+                {lang === "tr" ? `Seçtiklerim (${traySummary.count})` : `Picks (${traySummary.count})`}
+              </span>
+              <span className="tabular-price block font-mono text-[11px] font-extrabold">
+                {formatPrice(traySummary.total)}
+              </span>
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => {
@@ -1705,7 +1910,7 @@ export function GuestMenuExperience({
             setCallError(null);
             setWaiterOpen(true);
           }}
-          className="pointer-events-auto flex w-full items-center justify-between gap-3 px-3 py-2.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]"
+          className="pointer-events-auto flex flex-1 items-center justify-between gap-2.5 px-3 py-2.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]"
           style={{
             borderRadius: layout === "swiss" ? "10px" : "999px",
             backgroundColor:
@@ -1724,7 +1929,7 @@ export function GuestMenuExperience({
               "inset 0 0.5px 0 rgba(255,255,255,0.24), 0 20px 44px -12px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.25)",
           }}
         >
-          <span className="flex items-center gap-3">
+          <span className="flex items-center gap-2.5">
             <span
               className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md"
               style={{
@@ -1740,19 +1945,23 @@ export function GuestMenuExperience({
               <BellRing className="h-4.5 w-4.5" />
             </span>
             <span className="text-left leading-tight">
-              <span className="block text-[14.5px] font-semibold tracking-tight text-white">
+              <span className="block text-[14px] font-semibold tracking-tight text-white">
                 {lang === "tr" ? "Garson Çağır" : "Call Waiter"}
               </span>
-              <span className="block text-[11px] text-white/65">
-                {lang === "tr"
-                  ? "Sipariş, hesap veya servis talebi"
-                  : "Order, bill, or table assistance"}
-              </span>
+              {traySummary.count === 0 && (
+                <span className="block text-[11px] text-white/65">
+                  {lang === "tr"
+                    ? "Sipariş, hesap veya servis talebi"
+                    : "Order, bill, or table assistance"}
+                </span>
+              )}
             </span>
           </span>
-          <span className="shrink-0 whitespace-nowrap rounded-full border border-white/14 bg-white/10 px-3.5 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-white">
-            {tableLabel}
-          </span>
+          {traySummary.count === 0 && (
+            <span className="shrink-0 whitespace-nowrap rounded-full border border-white/14 bg-white/10 px-3.5 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-white">
+              {tableLabel}
+            </span>
+          )}
         </button>
       </div>
 
@@ -1892,29 +2101,50 @@ export function GuestMenuExperience({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  const dishName = selectedItem.name_tr;
-                  setSelectedItem(null);
-                  setRequestType("order");
-                  setWaiterNote(`${dishName} hakkında / sipariş`);
-                  setCallSuccess(null);
-                  setCallError(null);
-                  setWaiterOpen(true);
-                }}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold transition-all duration-200 hover:brightness-105 active:scale-[0.97]"
-                style={{
-                  backgroundColor: theme.accent,
-                  color: theme.accentInk,
-                  boxShadow: `inset 0 0.5px 0 rgba(255,255,255,0.4), 0 12px 26px -8px ${theme.accent}88`,
-                }}
-              >
-                <BellRing className="h-4 w-4" />
-                {lang === "tr"
-                  ? "Sipariş İçin Garson Çağır"
-                  : "Call Waiter to Order"}
-              </button>
+              <div className="mt-5 flex gap-2">
+                {selectedItem.is_available && (
+                  <button
+                    type="button"
+                    onClick={() => handleAddToTray(selectedItem)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-3.5 text-xs font-bold transition active:scale-[0.97]"
+                    style={{
+                      borderColor: theme.border,
+                      backgroundColor: theme.surfaceElevated,
+                      color: theme.ink,
+                    }}
+                  >
+                    {(trayQuantities[selectedItem.id] || 0) > 0 ? (
+                      <>
+                        <Check className="h-4 w-4 text-emerald-500" />
+                        Listemde ({trayQuantities[selectedItem.id]})
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-4 w-4" />
+                        Listeme Ekle
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dishName = selectedItem.name_tr;
+                    setSelectedItem(null);
+                    openWaiterWithNote(`${dishName} hakkında / sipariş`);
+                  }}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold transition-all duration-200 hover:brightness-105 active:scale-[0.97]"
+                  style={{
+                    backgroundColor: theme.accent,
+                    color: theme.accentInk,
+                    boxShadow: `inset 0 0.5px 0 rgba(255,255,255,0.4), 0 12px 26px -8px ${theme.accent}88`,
+                  }}
+                >
+                  <BellRing className="h-4 w-4" />
+                  {lang === "tr" ? "Garson Çağır" : "Call Waiter"}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1977,17 +2207,38 @@ export function GuestMenuExperience({
               <p className="mx-auto mt-2 max-w-xs text-sm" style={{ color: theme.inkMuted }}>
                 {callSuccess}
               </p>
-              <button
-                type="button"
-                onClick={() => setWaiterOpen(false)}
-                className="mt-6 rounded-full px-6 py-2.5 text-xs font-bold transition active:scale-95"
-                style={{
-                  backgroundColor: theme.ink,
-                  color: theme.bg,
-                }}
-              >
-                {lang === "tr" ? "Menüye Dön" : "Back to Menu"}
-              </button>
+              <div className="mt-6 flex flex-col items-center gap-2.5">
+                {requestType === "bill" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaiterOpen(false);
+                      setReviewOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold transition active:scale-95"
+                    style={{
+                      backgroundColor: theme.accent,
+                      color: theme.accentInk,
+                    }}
+                  >
+                    <Star className="h-3.5 w-3.5 fill-current" />
+                    {lang === "tr"
+                      ? "Deneyiminizi Puanlamak İster misiniz?"
+                      : "Rate Your Experience"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setWaiterOpen(false)}
+                  className="rounded-full px-6 py-2.5 text-xs font-bold transition active:scale-95"
+                  style={{
+                    backgroundColor: theme.ink,
+                    color: theme.bg,
+                  }}
+                >
+                  {lang === "tr" ? "Menüye Dön" : "Back to Menu"}
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSendWaiterCall} className="mt-4 space-y-4">
@@ -2101,6 +2352,51 @@ export function GuestMenuExperience({
           )}
         </div>
       </ModalSheet>
+
+      {/* ================================================================
+          9. CHEF MATCHMAKER, TABLE TRAY & GOOGLE 5-STAR REVIEW SHIELD
+         ================================================================ */}
+      <ChefMatchmakerModal
+        open={matchmakerOpen}
+        onClose={() => setMatchmakerOpen(false)}
+        venue={venue}
+        categories={bundle.categories}
+        items={bundle.items}
+        theme={theme}
+        lang={lang}
+        trayQuantities={trayQuantities}
+        onAddToTray={handleAddToTray}
+        onCallWaiterWithItem={(item) =>
+          openWaiterWithNote(`${item.name_tr} (Şef önerisi)`)
+        }
+      />
+
+      <TableTrayModal
+        open={trayOpen}
+        onClose={() => setTrayOpen(false)}
+        venue={venue}
+        items={bundle.items}
+        trayQuantities={trayQuantities}
+        theme={theme}
+        lang={lang}
+        onChangeQty={handleChangeTrayQty}
+        onClearTray={() => {
+          setTrayQuantities({});
+          setTrayOpen(false);
+        }}
+        onCallWaiterWithSummary={(summaryNote) =>
+          openWaiterWithNote(summaryNote, "order")
+        }
+      />
+
+      <ReviewShieldModal
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        venue={venue}
+        tableLabel={tableLabel}
+        theme={theme}
+        lang={lang}
+      />
     </div>
   );
 }
