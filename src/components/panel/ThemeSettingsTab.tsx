@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Camera, Check, KeyRound, Loader2, Palette, Save } from "lucide-react";
 import { updateVenueSettings } from "@/lib/store";
 import { uploadOptimizedImage } from "@/lib/image-upload";
-import { VENUE_THEMES } from "@/lib/themes";
+import { CURATED_ACCENT_SWATCHES, VENUE_THEMES } from "@/lib/themes";
 import type { Venue, VenueThemeId } from "@/lib/types";
 
 interface ThemeSettingsTabProps {
@@ -162,19 +162,20 @@ export function ThemeSettingsTab({
         )}
       </div>
 
-      {/* 1-Click Theme Switcher */}
+      {/* 1-Click Theme Switcher — 6 Curated Hospitality Themes */}
       <div className="card-luxury rounded-[26px] p-5 sm:p-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9D7035]">
-          Tek Tıkla Görsel Kimlik
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9E7B47]">
+          Tek Tıkla Görsel Kimlik · 6 Koleksiyon
         </p>
-        <h2 className="font-serif-editorial mt-1 text-2xl font-semibold">
+        <h2 className="font-serif-editorial mt-1 text-2xl font-semibold sm:text-3xl">
           Menü Teması Seçin
         </h2>
-        <p className="mt-0.5 text-xs text-[#686056]">
-          Mekanın ruhuna en uygun temayı seçin — canlı QR menü anında dönüşür.
+        <p className="mt-0.5 text-xs text-[#6E6D6A]">
+          Ocakbaşından balık restoranına, 3. nesil kahveciden butik pastaneye
+          kadar mekanınıza özel editoryal kimliği tek dokunuşla uygulayın.
         </p>
 
-        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {(Object.keys(VENUE_THEMES) as VenueThemeId[]).map((id) => {
             const t = VENUE_THEMES[id];
             const active = form.theme === id;
@@ -183,27 +184,32 @@ export function ThemeSettingsTab({
                 key={id}
                 type="button"
                 onClick={() => handleQuickTheme(id)}
-                className={`rounded-2xl border p-4 text-left transition ${
+                className={`group relative overflow-hidden rounded-[22px] border p-4 text-left transition-all duration-200 active:scale-[0.97] ${
                   active
-                    ? "border-[#141210] ring-2 ring-[#141210]/15"
-                    : "border-[#141210]/12 hover:border-[#141210]/35"
+                    ? "border-[#111111] shadow-lg ring-2 ring-[#9E7B47]/45"
+                    : "border-black/10 hover:-translate-y-0.5 hover:shadow-md"
                 }`}
                 style={{ backgroundColor: t.bg, color: t.ink }}
               >
+                {/* Mini Live Card Specimen */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span
-                      className="h-4 w-4 rounded-full border border-white/20"
+                      className="h-3.5 w-3.5 rounded-full ring-1 ring-white/25"
                       style={{ backgroundColor: t.accent }}
                     />
                     <span
-                      className="h-4 w-4 rounded-full border border-black/15"
+                      className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
                       style={{ backgroundColor: t.surface }}
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15"
+                      style={{ backgroundColor: t.ink }}
                     />
                   </div>
                   {active && (
                     <span
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-xs"
                       style={{ backgroundColor: t.accent, color: t.accentInk }}
                     >
                       <Check className="h-3 w-3" />
@@ -211,10 +217,30 @@ export function ThemeSettingsTab({
                     </span>
                   )}
                 </div>
-                <h3 className={`${t.displayFontClass} mt-3 text-xl font-semibold`}>
+
+                <h3 className={`${t.displayFontClass} mt-3 text-[21px] font-semibold leading-tight`}>
                   {t.nameTr}
                 </h3>
-                <p className="mt-1 text-xs opacity-75">{t.taglineTr}</p>
+                <p className="mt-1 text-[11px] leading-relaxed opacity-75">
+                  {t.taglineTr}
+                </p>
+
+                {/* Miniature dish preview strip */}
+                <div
+                  className="mt-3.5 flex items-center justify-between rounded-xl border px-3 py-2 text-[10px]"
+                  style={{
+                    backgroundColor: t.surface,
+                    borderColor: t.border,
+                  }}
+                >
+                  <span className="font-semibold opacity-90">İmza Tabak</span>
+                  <span
+                    className="rounded-full px-2 py-0.5 font-mono font-bold"
+                    style={{ backgroundColor: t.accent, color: t.accentInk }}
+                  >
+                    490 ₺
+                  </span>
+                </div>
               </button>
             );
           })}
@@ -328,19 +354,51 @@ export function ThemeSettingsTab({
               className="w-full rounded-xl border border-[#141210]/15 bg-white px-3.5 py-2.5 outline-none focus:border-[#141210]"
             />
           </div>
-          <div>
-            <label className="mb-1 flex items-center gap-1.5 font-semibold">
-              <Palette className="h-3.5 w-3.5 text-[#9D7035]" />
-              Özel Vurgu Rengi (opsiyonel)
-            </label>
-            <div className="flex items-center gap-2">
+          <div className="sm:col-span-2">
+            <div className="mb-2 flex items-center justify-between">
+              <label className="flex items-center gap-1.5 font-semibold">
+                <Palette className="h-3.5 w-3.5 text-[#9E7B47]" />
+                Özel Marka Vurgu Rengi (opsiyonel)
+              </label>
+              {form.accent_color && (
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, accent_color: "" })}
+                  className="text-[11px] font-semibold text-[#9E7B47] hover:underline"
+                >
+                  Tema Rengine Dön
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {CURATED_ACCENT_SWATCHES.map((sw) => {
+                const active =
+                  form.accent_color.toLowerCase() === sw.hex.toLowerCase();
+                return (
+                  <button
+                    key={sw.hex}
+                    type="button"
+                    title={sw.name}
+                    onClick={() => setForm({ ...form, accent_color: sw.hex })}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/15 transition-transform active:scale-90 ${
+                      active
+                        ? "scale-110 ring-2 ring-[#111111] ring-offset-2"
+                        : "hover:scale-105"
+                    }`}
+                    style={{ backgroundColor: sw.hex }}
+                  >
+                    {active && <Check className="h-3.5 w-3.5 text-white drop-shadow" />}
+                  </button>
+                );
+              })}
               <input
                 type="color"
+                aria-label="Özel renk seç"
                 value={form.accent_color || VENUE_THEMES[form.theme].accent}
                 onChange={(e) =>
                   setForm({ ...form, accent_color: e.target.value })
                 }
-                className="h-10 w-12 cursor-pointer rounded-xl border border-[#141210]/15 bg-white p-1"
+                className="h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-black/15 bg-white p-0.5"
               />
               <input
                 type="text"
@@ -348,8 +406,8 @@ export function ThemeSettingsTab({
                 onChange={(e) =>
                   setForm({ ...form, accent_color: e.target.value })
                 }
-                placeholder="Boş bırakırsanız tema rengi kullanılır"
-                className="flex-1 rounded-xl border border-[#141210]/15 bg-white px-3 py-2.5 font-mono outline-none"
+                placeholder="Tema varsayılanı"
+                className="ml-auto w-36 rounded-xl border border-black/12 bg-white px-3 py-2 font-mono text-xs outline-none"
               />
             </div>
           </div>

@@ -200,10 +200,10 @@ export default function HomePage() {
               </div>
               <div>
                 <p className="font-serif-editorial text-3xl font-semibold">
-                  3 Tema
+                  6 Tema
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#686056]">
-                  Fine dining, kafe &amp; bistro
+                <p className="mt-0.5 text-[11px] text-[#6E6D6A]">
+                  Restoran, kafe, balık &amp; pastane
                 </p>
               </div>
               <div>

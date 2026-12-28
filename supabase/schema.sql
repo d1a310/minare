@@ -12,7 +12,7 @@ create table if not exists public.venues (
   name text not null,
   subtitle text not null default '',
   concept text not null default 'restaurant' check (concept in ('restaurant', 'cafe', 'bistro')),
-  theme text not null default 'atelier' check (theme in ('atelier', 'roastery', 'bistro')),
+  theme text not null default 'atelier' check (theme in ('atelier', 'roastery', 'bistro', 'aegean', 'botanical', 'patisserie')),
   accent_color text,
   hero_image text not null default '',
   address text not null default '',

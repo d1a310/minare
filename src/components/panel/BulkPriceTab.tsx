@@ -153,16 +153,14 @@ export function BulkPriceTab({
                 {percent >= 0 ? "Zam" : "İndirim"}
               </span>
             </div>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className="mt-3 flex flex-wrap gap-1.5">
               {PRESETS.map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setPercent(p)}
-                  className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
-                    percent === p
-                      ? "bg-[#141210] text-[#F5F1E8]"
-                      : "bg-[#F5F1E8] text-[#141210] hover:bg-[#E7E0D2]"
+                  className={`rounded-full px-3 py-1.5 font-mono text-[11px] font-semibold transition-all active:scale-94 ${
+                    percent === p ? "btn-luxury-dark" : "btn-luxury-soft"
                   }`}
                 >
                   {p > 0 ? `+${p}%` : `${p}%`}
@@ -171,32 +169,34 @@ export function BulkPriceTab({
             </div>
           </div>
 
-          {/* 3. Rounding */}
-          <div className="rounded-2xl border border-[#141210]/10 bg-white p-4">
-            <label className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[#686056]">
+          {/* 3. Rounding — Apple Segmented Track */}
+          <div className="rounded-2xl border border-black/[0.08] bg-[#F8F7F4] p-4">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6E6D6A]">
               3. Akıllı Yuvarlama
             </label>
-            <div className="mt-2.5 space-y-2">
+            <div className="apple-segmented-track mt-3 grid grid-cols-3 gap-1 rounded-full p-1">
               {([1, 5, 10] as const).map((step) => (
                 <button
                   key={step}
                   type="button"
                   onClick={() => setRoundStep(step)}
-                  className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  className={`rounded-full py-2 font-mono text-xs font-semibold transition-all active:scale-95 ${
                     roundStep === step
-                      ? "border-[#141210] bg-[#141210] text-[#F5F1E8]"
-                      : "border-[#141210]/12 bg-[#FBF9F4] text-[#141210]"
+                      ? "apple-segmented-active"
+                      : "text-[#6E6D6A] hover:text-[#111111]"
                   }`}
                 >
-                  <span>
-                    {step === 1
-                      ? "Tam TL (ör. 487 ₺)"
-                      : `${step} TL katına yuvarla (ör. ${step === 5 ? "485 ₺" : "490 ₺"})`}
-                  </span>
-                  {roundStep === step && <Check className="h-3.5 w-3.5 text-[#C89B54]" />}
+                  {step === 1 ? "Tam ₺" : `${step} ₺`}
                 </button>
               ))}
             </div>
+            <p className="mt-2.5 text-[11px] text-[#6E6D6A]">
+              Örnek:{" "}
+              <strong className="font-mono text-[#111111]">
+                {roundStep === 1 ? "487 ₺" : roundStep === 5 ? "485 ₺" : "490 ₺"}
+              </strong>{" "}
+              şeklinde temiz yuvarlanır.
+            </p>
           </div>
         </div>
 

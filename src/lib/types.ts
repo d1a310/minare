@@ -1,5 +1,11 @@
 export type VenueConcept = "restaurant" | "cafe" | "bistro";
-export type VenueThemeId = "atelier" | "roastery" | "bistro";
+export type VenueThemeId =
+  | "atelier"
+  | "roastery"
+  | "bistro"
+  | "aegean"
+  | "botanical"
+  | "patisserie";
 export type MenuTag = "chef" | "popular" | "vegan" | "gluten_free" | "spicy" | "new";
 export type WaiterRequestType = "order" | "bill" | "water" | "general";
 export type MenuLang = "tr" | "en";

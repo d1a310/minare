@@ -2,20 +2,28 @@
 
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Check, Copy, Download, Layers, Printer } from "lucide-react";
+import { Check, Copy, Download, Layers, Palette, Printer } from "lucide-react";
 import { QrCodeCanvas } from "../QrCodeCanvas";
+import { CURATED_ACCENT_SWATCHES } from "@/lib/themes";
 import type { Venue } from "@/lib/types";
 
 interface QrStudioTabProps {
   venue: Venue;
 }
 
-type CardFinish = "obsidian" | "travertine" | "ivory";
+type CardFinish =
+  | "obsidian"
+  | "travertine"
+  | "ivory"
+  | "emerald"
+  | "aegean"
+  | "burgundy";
 
 const FINISHES: Record<
   CardFinish,
   {
     label: string;
+    subtitle: string;
     bg: string;
     ink: string;
     muted: string;
@@ -26,47 +34,89 @@ const FINISHES: Record<
   }
 > = {
   obsidian: {
-    label: "Koyu Mermer & Pirinç",
-    bg: "#11100E",
-    ink: "#F4EFE6",
-    muted: "#A59B8C",
-    accent: "#C89B54",
+    label: "Koyu Mermer",
+    subtitle: "Pirinç çerçeve",
+    bg: "#0F0F11",
+    ink: "#F5F3EF",
+    muted: "#9E9B94",
+    accent: "#CFA566",
     qrBg: "#FFFFFF",
-    qrFg: "#11100E",
-    border: "rgba(200, 155, 84, 0.45)",
+    qrFg: "#0F0F11",
+    border: "rgba(207, 165, 102, 0.4)",
   },
   travertine: {
     label: "Sıcak Traverten",
+    subtitle: "Keten & bronz",
     bg: "#F5F1E8",
     ink: "#141210",
-    muted: "#686056",
-    accent: "#9D7035",
+    muted: "#6E685F",
+    accent: "#9E7B47",
     qrBg: "#FFFFFF",
     qrFg: "#141210",
-    border: "rgba(20, 18, 16, 0.2)",
+    border: "rgba(20, 18, 16, 0.16)",
   },
   ivory: {
-    label: "Minimalist Beyaz",
+    label: "Apple Saf Beyaz",
+    subtitle: "Minimalist galeri",
     bg: "#FFFFFF",
     ink: "#111111",
-    muted: "#61605B",
-    accent: "#D9381E",
+    muted: "#6E6D6A",
+    accent: "#111111",
     qrBg: "#FFFFFF",
     qrFg: "#111111",
-    border: "rgba(17, 17, 17, 0.16)",
+    border: "rgba(17, 17, 17, 0.14)",
+  },
+  emerald: {
+    label: "Zümrüt Gece",
+    subtitle: "Bahçe & fine bar",
+    bg: "#0D1B16",
+    ink: "#F3F1EA",
+    muted: "#95ADA3",
+    accent: "#D4B475",
+    qrBg: "#FFFFFF",
+    qrFg: "#0D1B16",
+    border: "rgba(212, 180, 117, 0.42)",
+  },
+  aegean: {
+    label: "Ege Lacivert",
+    subtitle: "Sahil & balık",
+    bg: "#0F2544",
+    ink: "#F4F7FB",
+    muted: "#A4B8D4",
+    accent: "#7BB2F2",
+    qrBg: "#FFFFFF",
+    qrFg: "#0F2544",
+    border: "rgba(123, 178, 242, 0.4)",
+  },
+  burgundy: {
+    label: "Bordo Kadife",
+    subtitle: "Şarap & steak",
+    bg: "#261015",
+    ink: "#FAF4F2",
+    muted: "#C4A7AE",
+    accent: "#E0B97C",
+    qrBg: "#FFFFFF",
+    qrFg: "#261015",
+    border: "rgba(224, 185, 124, 0.42)",
   },
 };
+
+function defaultFinishForTheme(theme: Venue["theme"]): CardFinish {
+  if (theme === "atelier") return "obsidian";
+  if (theme === "roastery") return "travertine";
+  if (theme === "aegean") return "aegean";
+  if (theme === "botanical") return "emerald";
+  if (theme === "patisserie") return "burgundy";
+  return "ivory";
+}
 
 export function QrStudioTab({ venue }: QrStudioTabProps) {
   const [origin, setOrigin] = useState("https://minare.app");
   const [selectedTable, setSelectedTable] = useState<string>("01");
   const [finish, setFinish] = useState<CardFinish>(
-    venue.theme === "atelier"
-      ? "obsidian"
-      : venue.theme === "roastery"
-        ? "travertine"
-        : "ivory"
+    defaultFinishForTheme(venue.theme)
   );
+  const [customAccent, setCustomAccent] = useState<string>("");
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [printMode, setPrintMode] = useState<"single" | "batch">("single");
@@ -83,7 +133,12 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
   const tableDisplay =
     selectedTable === "all" ? "DİJİTAL MENÜ" : `MASA ${selectedTable}`;
 
-  const style = FINISHES[finish];
+  const baseStyle = FINISHES[finish];
+  const style = {
+    ...baseStyle,
+    accent: customAccent || baseStyle.accent,
+  };
+
   const tableNumbers = Array.from(
     { length: Math.min(venue.table_count, 24) },
     (_, idx) => String(idx + 1).padStart(2, "0")
@@ -206,31 +261,31 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
         {/* Controls */}
         <div className="card-luxury no-print space-y-5 rounded-[26px] p-5 sm:p-6 lg:col-span-6">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9D7035]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9E7B47]">
               Baskıya Hazır Masa Standı
             </p>
             <h2 className="font-serif-editorial mt-1 text-2xl font-semibold sm:text-3xl">
               Premium QR Stüdyosu
             </h2>
-            <p className="mt-1 text-xs text-[#686056]">
-              Her masa için ayrı QR kod üretin veya tüm masaları tek PDF baskı
-              sayfası olarak matbaaya hazırlayın.
+            <p className="mt-1 text-xs text-[#6E6D6A]">
+              6 özel kart dokusu ve çerçeve rengiyle pleksi veya ahşap masa
+              standına baskılık HD kartlar üretin.
             </p>
           </div>
 
           {/* Table Picker */}
           <div>
-            <label className="mb-2 block text-xs font-semibold text-[#141210]">
+            <label className="mb-2 block text-xs font-semibold text-[#111111]">
               Masa Seçimi
             </label>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedTable("all")}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                   selectedTable === "all"
-                    ? "border-[#141210] bg-[#141210] text-[#F5F1E8]"
-                    : "border-[#141210]/15 bg-white text-[#141210]"
+                    ? "btn-luxury-dark"
+                    : "btn-luxury-soft"
                 }`}
               >
                 Genel Menü
@@ -242,10 +297,8 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
                     key={num}
                     type="button"
                     onClick={() => setSelectedTable(num)}
-                    className={`rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition ${
-                      active
-                        ? "border-[#141210] bg-[#141210] text-[#F5F1E8]"
-                        : "border-[#141210]/15 bg-white text-[#141210]"
+                    className={`rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition-all active:scale-95 ${
+                      active ? "btn-luxury-dark" : "btn-luxury-soft"
                     }`}
                   >
                     {num}
@@ -255,12 +308,12 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
             </div>
           </div>
 
-          {/* Finish Picker */}
+          {/* 6 Luxury Finish Picker */}
           <div>
-            <label className="mb-2 block text-xs font-semibold text-[#141210]">
-              Kart Dokusu &amp; Renk
+            <label className="mb-2 block text-xs font-semibold text-[#111111]">
+              Kart Dokusu &amp; Yüzey (6 Seçenek)
             </label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(Object.keys(FINISHES) as CardFinish[]).map((key) => {
                 const f = FINISHES[key];
                 const active = finish === key;
@@ -268,37 +321,97 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setFinish(key)}
-                    className={`flex items-center gap-2 rounded-2xl border p-3 text-left text-xs font-semibold transition ${
+                    onClick={() => {
+                      setFinish(key);
+                      setCustomAccent("");
+                    }}
+                    className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition-all active:scale-96 ${
                       active
-                        ? "border-[#141210] bg-white ring-2 ring-[#141210]/15"
-                        : "border-[#141210]/12 bg-white/60"
+                        ? "border-[#111111] bg-white shadow-sm ring-1 ring-[#111111]/15"
+                        : "border-black/[0.08] bg-[#F8F7F4] hover:bg-white"
                     }`}
                   >
                     <span
-                      className="h-5 w-5 shrink-0 rounded-full border border-black/15"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black/15 shadow-inner"
                       style={{ backgroundColor: f.bg }}
-                    />
-                    <span className="leading-tight">{f.label}</span>
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: f.accent }}
+                      />
+                    </span>
+                    <span className="min-w-0 leading-tight">
+                      <span className="block truncate text-[11px] font-bold text-[#111111]">
+                        {f.label}
+                      </span>
+                      <span className="block truncate text-[10px] text-[#6E6D6A]">
+                        {f.subtitle}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
 
+          {/* Accent Frame Swatches */}
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111]">
+                <Palette className="h-3.5 w-3.5 text-[#9E7B47]" />
+                Çerçeve &amp; Yazı Vurgu Rengi
+              </label>
+              {customAccent && (
+                <button
+                  type="button"
+                  onClick={() => setCustomAccent("")}
+                  className="text-[11px] font-semibold text-[#9E7B47] hover:underline"
+                >
+                  Varsayılana Dön
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {CURATED_ACCENT_SWATCHES.map((sw) => {
+                const active = style.accent.toLowerCase() === sw.hex.toLowerCase();
+                return (
+                  <button
+                    key={sw.hex}
+                    type="button"
+                    title={sw.name}
+                    onClick={() => setCustomAccent(sw.hex)}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border border-black/15 transition-transform active:scale-90 ${
+                      active ? "scale-110 ring-2 ring-[#111111] ring-offset-2" : "hover:scale-105"
+                    }`}
+                    style={{ backgroundColor: sw.hex }}
+                  >
+                    {active && <Check className="h-3.5 w-3.5 text-white drop-shadow" />}
+                  </button>
+                );
+              })}
+              <input
+                type="color"
+                aria-label="Özel çerçeve rengi"
+                value={style.accent}
+                onChange={(e) => setCustomAccent(e.target.value)}
+                className="h-7 w-7 cursor-pointer overflow-hidden rounded-full border border-black/15 bg-white p-0.5"
+              />
+            </div>
+          </div>
+
           {/* Direct Link Copy */}
-          <div className="rounded-2xl border border-[#141210]/12 bg-white p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#686056]">
+          <div className="rounded-2xl border border-black/[0.08] bg-[#F8F7F4] p-3.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#6E6D6A]">
               QR Hedef Adresi
             </p>
             <div className="mt-1.5 flex items-center justify-between gap-2">
-              <code className="truncate font-mono text-xs text-[#141210]">
+              <code className="truncate font-mono text-xs text-[#111111]">
                 {menuUrl}
               </code>
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F5F1E8] px-3 py-1.5 text-[11px] font-semibold text-[#141210]"
+                className="btn-luxury-soft inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold"
               >
                 {copied ? (
                   <>
@@ -324,7 +437,7 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
                 disabled={downloading}
                 className="btn-luxury-dark flex flex-1 items-center justify-center gap-2 rounded-full py-3.5 text-xs font-bold"
               >
-                <Download className="h-4 w-4 text-[#D7AD6A]" />
+                <Download className="h-4 w-4 text-[#CFA566]" />
                 {downloading ? "Hazırlanıyor..." : "Bu Masayı PNG İndir (HD)"}
               </button>
               <button
@@ -332,7 +445,7 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
                 onClick={() => triggerPrint("single")}
                 className="btn-luxury-soft flex items-center justify-center gap-2 rounded-full px-5 py-3.5 text-xs font-bold"
               >
-                <Printer className="h-4 w-4 text-[#9D7035]" />
+                <Printer className="h-4 w-4 text-[#9E7B47]" />
                 Tek Kart Yazdır
               </button>
             </div>
@@ -356,11 +469,19 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
           }`}
         >
           <div
-            className="print-only-card w-full max-w-[380px] rounded-[28px] p-5 shadow-2xl transition-colors duration-300"
+            className="print-only-card relative w-full max-w-[386px] overflow-hidden rounded-[30px] p-5 shadow-[0_32px_80px_-20px_rgba(0,0,0,0.38)] transition-colors duration-300"
             style={{ backgroundColor: style.bg, color: style.ink }}
           >
+            {/* Subtle specular studio sheen */}
             <div
-              className="flex flex-col items-center rounded-[20px] border px-6 py-8 text-center"
+              className="pointer-events-none absolute inset-0 opacity-35"
+              style={{
+                background:
+                  "linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 45%, rgba(0,0,0,0.12) 100%)",
+              }}
+            />
+            <div
+              className="relative flex flex-col items-center rounded-[22px] border px-6 py-8 text-center"
               style={{ borderColor: style.accent }}
             >
               <span
@@ -377,7 +498,7 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
                 {venue.subtitle}
               </p>
 
-              <div className="mt-6 rounded-2xl bg-white p-4 shadow-lg">
+              <div className="mt-6 rounded-2xl bg-white p-4 shadow-xl">
                 <QrCodeCanvas
                   value={menuUrl}
                   size={210}

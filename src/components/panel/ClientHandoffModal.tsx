@@ -174,7 +174,7 @@ export function ClientHandoffModal({
             <button
               type="button"
               onClick={() => copyText("all", whatsappText)}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-[#141210]/20 bg-white py-2.5 text-xs font-bold text-[#141210] transition hover:border-[#141210]"
+              className="btn-luxury-soft flex items-center justify-center gap-1.5 rounded-full py-3 text-xs font-bold"
             >
               {copiedKey === "all" ? (
                 <>
@@ -192,10 +192,10 @@ export function ClientHandoffModal({
             <Link
               href={`/yonetim/${venue.slug}`}
               target="_blank"
-              className="flex items-center justify-center gap-1.5 rounded-full bg-[#141210] py-2.5 text-xs font-bold text-[#F5F1E8] transition hover:bg-[#2A2622]"
+              className="btn-luxury-dark flex items-center justify-center gap-1.5 rounded-full py-3 text-xs font-bold"
             >
               Müşteri Panelini Aç
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#C89B54]" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-[#CFA566]" />
             </Link>
           </div>
         </div>

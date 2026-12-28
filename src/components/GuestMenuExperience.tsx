@@ -10,7 +10,10 @@ import {
   Globe,
   Leaf,
   MapPin,
+  Navigation,
+  Phone,
   Search,
+  Share2,
   Sparkles,
   Star,
   UtensilsCrossed,
@@ -80,9 +83,10 @@ export function GuestMenuExperience({
   const [callSuccess, setCallSuccess] = useState<string | null>(null);
   const [callError, setCallError] = useState<string | null>(null);
 
-  // Wi-Fi popover state
+  // Wi-Fi popover & Share state
   const [wifiOpen, setWifiOpen] = useState(false);
   const [wifiCopied, setWifiCopied] = useState(false);
+  const [sharedCopied, setSharedCopied] = useState(false);
 
   const loadBundle = useCallback(async () => {
     const data = await getVenueBundleBySlug(slug);
@@ -172,6 +176,30 @@ export function GuestMenuExperience({
       setTimeout(() => setWifiCopied(false), 2000);
     } catch {
       setWifiCopied(true);
+    }
+  };
+
+  const handleShareMenu = async () => {
+    if (!bundle || typeof window === "undefined") return;
+    const shareUrl = `${window.location.origin}/m/${bundle.venue.slug}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${bundle.venue.name} · Dijital Menü`,
+          text: bundle.venue.subtitle,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // User cancelled or unsupported
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setSharedCopied(true);
+      setTimeout(() => setSharedCopied(false), 2000);
+    } catch {
+      setSharedCopied(true);
     }
   };
 
@@ -444,27 +472,27 @@ export function GuestMenuExperience({
       )}
 
       {/* ================================================================
-          3. STICKY SEARCH + CATEGORY CHIP SCROLLER + DIETARY FILTERS
+          3. STICKY SEARCH + APPLE GLASS CATEGORY SCROLLER + DIETARY FILTERS
          ================================================================ */}
       <div
-        className="sticky top-0 z-10 mt-3 border-y py-3 backdrop-blur-xl"
+        className="sticky top-0 z-10 mt-3 border-y py-3 backdrop-blur-2xl backdrop-saturate-180"
         style={{
           backgroundColor: theme.isDark
-            ? "rgba(13, 12, 11, 0.88)"
-            : theme.id === "roastery"
-              ? "rgba(246, 241, 231, 0.9)"
-              : "rgba(248, 247, 244, 0.92)",
+            ? `${theme.bg}DD`
+            : `${theme.bg}E6`,
           borderColor: theme.border,
         }}
       >
         {/* Search bar */}
         <div className="px-5">
           <div
-            className="flex items-center gap-2 border px-3.5 py-2"
+            className="flex items-center gap-2.5 border px-4 py-2.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] transition-all focus-within:ring-2"
             style={{
               backgroundColor: theme.surface,
               borderColor: theme.border,
               borderRadius: theme.radiusPill,
+              // @ts-expect-error CSS custom ring color
+              "--tw-ring-color": `${theme.accent}44`,
             }}
           >
             <Search className="h-4 w-4 shrink-0" style={{ color: theme.inkMuted }} />
@@ -484,7 +512,7 @@ export function GuestMenuExperience({
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="opacity-70 hover:opacity-100"
+                className="rounded-full p-0.5 opacity-70 transition hover:opacity-100 active:scale-90"
                 aria-label="Aramayı temizle"
               >
                 <X className="h-3.5 w-3.5" />
@@ -501,12 +529,16 @@ export function GuestMenuExperience({
           <button
             type="button"
             onClick={() => setActiveCategoryId("all")}
-            className="shrink-0 border px-3.5 py-1.5 text-xs font-semibold transition-all"
+            className="shrink-0 border px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95"
             style={{
               borderRadius: theme.radiusPill,
-              backgroundColor: activeCategoryId === "all" ? theme.ink : "transparent",
+              backgroundColor: activeCategoryId === "all" ? theme.ink : theme.surface,
               color: activeCategoryId === "all" ? theme.bg : theme.ink,
               borderColor: activeCategoryId === "all" ? theme.ink : theme.border,
+              boxShadow:
+                activeCategoryId === "all"
+                  ? "0 6px 16px -6px rgba(0,0,0,0.35)"
+                  : "0 1px 2px rgba(0,0,0,0.04)",
             }}
           >
             {lang === "tr" ? "Tümü" : "All"}
@@ -518,12 +550,15 @@ export function GuestMenuExperience({
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategoryId(cat.id)}
-                className="shrink-0 border px-3.5 py-1.5 text-xs font-semibold transition-all"
+                className="shrink-0 border px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95"
                 style={{
                   borderRadius: theme.radiusPill,
-                  backgroundColor: active ? theme.ink : "transparent",
+                  backgroundColor: active ? theme.ink : theme.surface,
                   color: active ? theme.bg : theme.ink,
                   borderColor: active ? theme.ink : theme.border,
+                  boxShadow: active
+                    ? "0 6px 16px -6px rgba(0,0,0,0.35)"
+                    : "0 1px 2px rgba(0,0,0,0.04)",
                 }}
               >
                 {lang === "tr" ? cat.name_tr : cat.name_en || cat.name_tr}
@@ -541,10 +576,13 @@ export function GuestMenuExperience({
                 key={tag}
                 type="button"
                 onClick={() => setActiveTag(active ? "all" : tag)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all duration-150 active:scale-94"
                 style={{
                   backgroundColor: active ? theme.accent : theme.badgeBg,
                   color: active ? theme.accentInk : theme.ink,
+                  boxShadow: active
+                    ? `0 6px 16px -6px ${theme.accent}99`
+                    : "none",
                 }}
               >
                 {tag === "vegan" && <Leaf className="h-3 w-3" />}
@@ -706,29 +744,88 @@ export function GuestMenuExperience({
             <button
               type="button"
               onClick={handleCopyWifi}
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium transition"
-              style={{ borderColor: theme.border, color: theme.ink }}
+              className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition active:scale-95"
+              style={{
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+                color: theme.ink,
+              }}
             >
               <Wifi className="h-3.5 w-3.5" style={{ color: theme.accent }} />
               {wifiCopied
                 ? lang === "tr"
-                  ? "Wi-Fi Şifresi Kopyalandı ✓"
-                  : "Wi-Fi Password Copied ✓"
+                  ? "Wi-Fi Kopyalandı ✓"
+                  : "Wi-Fi Copied ✓"
                 : `Wi-Fi: ${venue.wifi_name}`}
             </button>
+          )}
+          {venue.phone && (
+            <a
+              href={`tel:${venue.phone.replace(/\s+/g, "")}`}
+              className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition active:scale-95"
+              style={{
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+                color: theme.ink,
+              }}
+            >
+              <Phone className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+              {lang === "tr" ? "Rezervasyon / Ara" : "Call Venue"}
+            </a>
+          )}
+          {venue.address && (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                `${venue.name} ${venue.address}`
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition active:scale-95"
+              style={{
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+                color: theme.ink,
+              }}
+            >
+              <Navigation className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+              {lang === "tr" ? "Yol Tarifi" : "Directions"}
+            </a>
           )}
           {venue.google_review_url && (
             <a
               href={venue.google_review_url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium transition"
-              style={{ borderColor: theme.border, color: theme.ink }}
+              className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition active:scale-95"
+              style={{
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+                color: theme.ink,
+              }}
             >
               <Star className="h-3.5 w-3.5" style={{ color: theme.accent }} />
-              {lang === "tr" ? "Deneyimini Puanla" : "Rate Your Visit"}
+              {lang === "tr" ? "Puanla" : "Rate Us"}
             </a>
           )}
+          <button
+            type="button"
+            onClick={handleShareMenu}
+            className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 font-semibold transition active:scale-95"
+            style={{
+              borderColor: theme.border,
+              backgroundColor: theme.surface,
+              color: theme.ink,
+            }}
+          >
+            <Share2 className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+            {sharedCopied
+              ? lang === "tr"
+                ? "Link Kopyalandı ✓"
+                : "Link Copied ✓"
+              : lang === "tr"
+                ? "Menüyü Paylaş"
+                : "Share Menu"}
+          </button>
         </div>
 
         <div className="mt-6 flex items-center justify-between opacity-75">
@@ -952,12 +1049,14 @@ export function GuestMenuExperience({
                   setRequestType("order");
                   setWaiterNote(`${dishName} hakkında / sipariş`);
                   setCallSuccess(null);
+                  setCallError(null);
                   setWaiterOpen(true);
                 }}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold transition active:scale-[0.98]"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold transition-all duration-200 hover:brightness-105 active:scale-[0.97]"
                 style={{
                   backgroundColor: theme.accent,
                   color: theme.accentInk,
+                  boxShadow: `inset 0 0.5px 0 rgba(255,255,255,0.4), 0 12px 26px -8px ${theme.accent}88`,
                 }}
               >
                 <BellRing className="h-4 w-4" />
@@ -1067,8 +1166,8 @@ export function GuestMenuExperience({
                 </div>
               </div>
 
-              {/* Request Types */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {/* Request Types — Apple Checkout Radio Cards */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {(["order", "bill", "water", "general"] as WaiterRequestType[]).map(
                   (type) => {
                     const active = requestType === type;
@@ -1078,14 +1177,29 @@ export function GuestMenuExperience({
                         key={type}
                         type="button"
                         onClick={() => setRequestType(type)}
-                        className="rounded-2xl border p-3 text-left transition"
+                        className="relative rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.97]"
                         style={{
                           borderColor: active ? theme.accent : theme.border,
-                          backgroundColor: active ? theme.badgeBg : "transparent",
+                          backgroundColor: active
+                            ? theme.badgeBg
+                            : theme.surfaceElevated,
+                          boxShadow: active
+                            ? `0 0 0 1px ${theme.accent}`
+                            : "none",
                         }}
                       >
-                        <p className="text-xs font-bold">{meta[lang]}</p>
-                        <p className="mt-0.5 text-[11px]" style={{ color: theme.inkMuted }}>
+                        <span
+                          className="absolute right-3 top-3 flex h-4.5 w-4.5 items-center justify-center rounded-full border transition-all"
+                          style={{
+                            borderColor: active ? theme.accent : theme.border,
+                            backgroundColor: active ? theme.accent : "transparent",
+                            color: theme.accentInk,
+                          }}
+                        >
+                          {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                        </span>
+                        <p className="pr-6 text-xs font-bold">{meta[lang]}</p>
+                        <p className="mt-0.5 text-[11px] leading-snug" style={{ color: theme.inkMuted }}>
                           {lang === "tr" ? meta.descTr : meta.descEn}
                         </p>
                       </button>
@@ -1119,10 +1233,11 @@ export function GuestMenuExperience({
               <button
                 type="submit"
                 disabled={callingWaiter}
-                className="flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold transition-all duration-200 hover:brightness-105 active:scale-[0.97] disabled:opacity-60"
                 style={{
                   backgroundColor: theme.accent,
                   color: theme.accentInk,
+                  boxShadow: `inset 0 0.5px 0 rgba(255,255,255,0.4), 0 12px 26px -8px ${theme.accent}88`,
                 }}
               >
                 <BellRing className="h-4 w-4" />

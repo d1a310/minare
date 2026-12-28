@@ -213,7 +213,7 @@ export function QuickVenueModal({
           <button
             type="submit"
             disabled={creating}
-            className="mt-2 w-full rounded-full bg-[#141210] py-3.5 text-sm font-bold text-[#F5F1E8] transition hover:bg-[#2B2622] disabled:opacity-60"
+            className="btn-luxury-dark mt-2 w-full rounded-full py-3.5 text-sm font-bold disabled:opacity-60"
           >
             {creating
               ? "Mekan Oluşturuluyor..."
