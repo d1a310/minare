@@ -33,10 +33,13 @@ export default function HomePage() {
     setOrigin(window.location.origin);
     setBackendMode(getBackendMode());
     void listVenues().then((list) => {
-      setVenues(list);
-      if (list.length > 0) {
+      const showcaseSlugs = ["sira-bistro", "nora-roastery", "fume-burger"];
+      const showcase = list.filter((v) => showcaseSlugs.includes(v.slug));
+      const publicList = showcase.length > 0 ? showcase : list.slice(0, 3);
+      setVenues(publicList);
+      if (publicList.length > 0) {
         setSelectedSlug((curr) =>
-          list.some((v) => v.slug === curr) ? curr : list[0].slug
+          publicList.some((v) => v.slug === curr) ? curr : publicList[0].slug
         );
       }
     });
@@ -47,8 +50,8 @@ export default function HomePage() {
   const activeThemeId: VenueThemeId =
     previewTheme || activeVenue?.theme || "atelier";
   const activeMenuUrl = previewTheme
-    ? `${origin}/m/${selectedSlug}?masa=07&tema=${previewTheme}`
-    : `${origin}/m/${selectedSlug}?masa=07`;
+    ? `${origin}/${selectedSlug}?masa=07&tema=${previewTheme}`
+    : `${origin}/${selectedSlug}?masa=07`;
 
   return (
     <div className="minare-grain min-h-dvh text-[#111111]">
@@ -355,10 +358,10 @@ export default function HomePage() {
               {
                 num: "03",
                 icon: Sparkles,
-                title: "İştah Açan İmza Vitrini & Çapraz Satış",
-                desc: "En yüksek kâr bırakan imza tabaklarınız dergi kapağı gibi en üstte açılır. Ürün detayında 'Yanına Çok Yakışır' eşleşmesiyle tatlı ve içecek satışları doğal olarak artar.",
+                title: "Şefin Hikâyeleri, Akıllı Öneri & Google 5 Yıldız Kalkanı",
+                desc: "Instagram hikâyesi tadında öne çıkan tabaklar, 2 dokunuşta 'Şef Önersin' eşleştiricisi ve mutlu misafirleri Google 5 yıldıza yönlendirip olumsuz notları gizlice patrona ileten akıllı koruma.",
                 cta: "Menüyü İncele",
-                href: `/m/${selectedSlug}`,
+                href: `/${selectedSlug}`,
               },
               {
                 num: "04",

@@ -238,9 +238,7 @@ export function ChefStoriesBar({
           role="dialog"
           aria-modal="true"
           aria-label={currentItem.name_tr}
-          className={`${
-            embedded ? "absolute" : "fixed"
-          } inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-xl`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-xl"
         >
           <div className="relative flex h-full w-full max-w-[460px] flex-col overflow-hidden bg-[#0B0B0D] text-white sm:my-4 sm:max-h-[840px] sm:rounded-[32px] sm:border sm:border-white/15">
             {/* Full-Bleed Food Photo */}

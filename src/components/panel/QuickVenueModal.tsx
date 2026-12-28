@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import { KeyRound, Sparkles, X } from "lucide-react";
 import { createVenueQuick } from "@/lib/store";
-import type { Venue, VenueConcept } from "@/lib/types";
+import { VENUE_THEMES } from "@/lib/themes";
+import type { Venue, VenueConcept, VenueThemeId } from "@/lib/types";
 import { ModalSheet } from "../ModalSheet";
 
 interface QuickVenueModalProps {
@@ -38,6 +39,7 @@ export function QuickVenueModal({
   const [name, setName] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [concept, setConcept] = useState<VenueConcept>("restaurant");
+  const [selectedTheme, setSelectedTheme] = useState<VenueThemeId>("atelier");
   const [tableCount, setTableCount] = useState(20);
   const [ownerPin, setOwnerPin] = useState("1453");
   const [withStarterMenu, setWithStarterMenu] = useState(true);
@@ -54,6 +56,7 @@ export function QuickVenueModal({
         name,
         subtitle,
         concept,
+        theme: selectedTheme,
         table_count: tableCount,
         owner_pin: ownerPin,
         withStarterMenu,
@@ -140,7 +143,16 @@ export function QuickVenueModal({
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setConcept(c.id)}
+                    onClick={() => {
+                      setConcept(c.id);
+                      setSelectedTheme(
+                        c.id === "cafe"
+                          ? "roastery"
+                          : c.id === "bistro"
+                            ? "bistro"
+                            : "atelier"
+                      );
+                    }}
                     className={`w-full rounded-2xl border p-3 text-left transition ${
                       active
                         ? "border-[#141210] bg-[#141210] text-[#F5F1E8]"
@@ -155,6 +167,36 @@ export function QuickVenueModal({
                     >
                       {c.desc}
                     </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block font-semibold">
+              Başlangıç Teması (6 Koleksiyon)
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(VENUE_THEMES) as VenueThemeId[]).map((tid) => {
+                const t = VENUE_THEMES[tid];
+                const active = selectedTheme === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => setSelectedTheme(tid)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
+                      active
+                        ? "border-[#141210] bg-[#141210] text-white"
+                        : "border-[#141210]/15 bg-white text-[#141210]"
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full ring-1 ring-white/30"
+                      style={{ backgroundColor: t.accent }}
+                    />
+                    {t.nameTr.split("·")[0].trim()}
                   </button>
                 );
               })}

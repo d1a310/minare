@@ -28,6 +28,7 @@ import { QuickVenueModal } from "@/components/panel/QuickVenueModal";
 import { ClientHandoffModal } from "@/components/panel/ClientHandoffModal";
 import { VenueStatsStrip } from "@/components/panel/VenueStatsStrip";
 import {
+  deleteVenue,
   getBackendMode,
   getLastSupabaseError,
   getVenueBundleBySlug,
@@ -441,6 +442,19 @@ function PanelInner() {
               <ThemeSettingsTab
                 venue={bundle.venue}
                 onRefresh={() => loadAll(bundle.venue.slug)}
+                onDeleteVenue={
+                  venues.length > 1
+                    ? async () => {
+                        const deletedId = bundle.venue.id;
+                        const nextVenue = venues.find((v) => v.id !== deletedId);
+                        await deleteVenue(deletedId);
+                        const nextSlug = nextVenue?.slug || "sira-bistro";
+                        setSelectedSlug(nextSlug);
+                        setActiveTab("calls");
+                        await loadAll(nextSlug);
+                      }
+                    : undefined
+                }
               />
             )}
 

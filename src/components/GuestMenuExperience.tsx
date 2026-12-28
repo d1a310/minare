@@ -1355,7 +1355,7 @@ export function GuestMenuExperience({
                       <button
                         type="button"
                         onClick={() => handleOpenDish(item)}
-                        className={`group flex w-full items-center gap-3.5 py-3.5 text-left transition active:opacity-75 ${
+                        className={`group flex w-full items-start gap-3.5 py-3.5 text-left transition active:opacity-75 ${
                           soldOut ? "opacity-50" : ""
                         }`}
                       >

@@ -3,9 +3,13 @@ import { getSupabaseClient } from "./supabase";
 const BUCKET_NAME = "minare-media";
 const MAX_DIMENSION = 1280;
 const QUALITY = 0.86;
+const FALLBACK_MAX_DIMENSION = 760;
+const FALLBACK_QUALITY = 0.78;
 
 async function compressImageToBlob(
-  file: File
+  file: File,
+  maxDim: number = MAX_DIMENSION,
+  quality: number = QUALITY
 ): Promise<{ blob: Blob; ext: string; mime: string }> {
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -17,8 +21,8 @@ async function compressImageToBlob(
     });
 
     let { width, height } = img;
-    if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-      const ratio = Math.min(MAX_DIMENSION / width, MAX_DIMENSION / height);
+    if (width > maxDim || height > maxDim) {
+      const ratio = Math.min(maxDim / width, maxDim / height);
       width = Math.round(width * ratio);
       height = Math.round(height * ratio);
     }
@@ -35,14 +39,14 @@ async function compressImageToBlob(
 
     // Prefer WebP for crisp retina quality at ~80-140KB; fallback to JPEG
     const webpBlob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", QUALITY)
+      canvas.toBlob(resolve, "image/webp", quality)
     );
     if (webpBlob && webpBlob.type === "image/webp") {
       return { blob: webpBlob, ext: "webp", mime: "image/webp" };
     }
 
     const jpegBlob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", QUALITY)
+      canvas.toBlob(resolve, "image/jpeg", quality)
     );
     if (!jpegBlob) throw new Error("Görsel sıkıştırılamadı");
     return { blob: jpegBlob, ext: "jpg", mime: "image/jpeg" };
@@ -66,7 +70,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 /**
  * Optimizes any phone camera photo to crisp retina WebP (~100KB),
  * uploads to Supabase Storage CDN when configured, and falls back
- * gracefully to lightweight compressed DataURL in offline/demo mode.
+ * gracefully to ultra-lightweight compressed DataURL (~45KB) if Storage bucket isn't ready.
  */
 export async function uploadOptimizedImage(
   file: File,
@@ -97,6 +101,16 @@ export async function uploadOptimizedImage(
     }
   }
 
-  const dataUrl = await blobToDataUrl(blob);
-  return { url: dataUrl, sizeKb, uploadedToCloud: false };
+  // Ultra-lightweight retina-mobile fallback (~45KB) so DB stays blazingly fast
+  const compact = await compressImageToBlob(
+    file,
+    FALLBACK_MAX_DIMENSION,
+    FALLBACK_QUALITY
+  );
+  const dataUrl = await blobToDataUrl(compact.blob);
+  return {
+    url: dataUrl,
+    sizeKb: Math.max(1, Math.round(compact.blob.size / 1024)),
+    uploadedToCloud: false,
+  };
 }

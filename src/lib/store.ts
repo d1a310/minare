@@ -381,6 +381,22 @@ export async function updateVenueSettings(
   }
 }
 
+export async function deleteVenue(venueId: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { error } = await sb.from("venues").delete().eq("id", venueId);
+    if (!error) {
+      lastSupabaseError = null;
+      return;
+    }
+    lastSupabaseError = error.message;
+    throw new Error(`Mekan silinemedi: ${error.message}`);
+  }
+  const local = readLocalStore();
+  local.bundles = local.bundles.filter((b) => b.venue.id !== venueId);
+  writeLocalStore(local);
+}
+
 export function getVenueBaseUrl(venue: Venue, fallbackOrigin: string): string {
   const custom = (venue.custom_domain || "").trim().replace(/\/+$/, "");
   if (!custom) return fallbackOrigin;

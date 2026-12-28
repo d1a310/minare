@@ -10,6 +10,7 @@ import {
   Megaphone,
   Palette,
   Save,
+  Trash2,
 } from "lucide-react";
 import { getVenueBaseUrl, updateVenueSettings } from "@/lib/store";
 import { uploadOptimizedImage } from "@/lib/image-upload";
@@ -20,6 +21,7 @@ interface ThemeSettingsTabProps {
   venue: Venue;
   onRefresh: () => Promise<void>;
   isClientPortal?: boolean;
+  onDeleteVenue?: () => Promise<void>;
 }
 
 const ANNOUNCEMENT_PRESETS = [
@@ -32,7 +34,9 @@ export function ThemeSettingsTab({
   venue,
   onRefresh,
   isClientPortal = false,
+  onDeleteVenue,
 }: ThemeSettingsTabProps) {
+  const [deletingVenue, setDeletingVenue] = useState(false);
   const [origin, setOrigin] = useState("https://minare-blond.vercel.app");
   const [form, setForm] = useState({
     name: venue.name,
@@ -744,6 +748,44 @@ export function ThemeSettingsTab({
           {saving ? "Kaydediliyor..." : "Değişiklikleri Kaydet"}
         </button>
       </form>
+
+      {/* Agency-Only Danger Zone: Cleanly Remove Test / Inactive Venues */}
+      {!isClientPortal && onDeleteVenue && (
+        <div className="rounded-[24px] border border-rose-200 bg-rose-50/60 p-5">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-rose-700">
+                Ajans Yönetimi · Mekan Kaldırma
+              </p>
+              <p className="mt-1 text-xs text-rose-900/80">
+                Test için oluşturduğunuz veya pasif kalan{" "}
+                <strong>{venue.name}</strong> mekanını tüm menü ve kayıtlarıyla
+                kalıcı olarak silebilirsiniz.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={deletingVenue}
+              onClick={async () => {
+                const ok = window.confirm(
+                  `"${venue.name}" mekanını ve içindeki tüm menü ürünlerini kalıcı olarak silmek istediğinize emin misiniz?`
+                );
+                if (!ok) return;
+                setDeletingVenue(true);
+                try {
+                  await onDeleteVenue();
+                } finally {
+                  setDeletingVenue(false);
+                }
+              }}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-600 hover:text-white disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {deletingVenue ? "Siliniyor..." : "Mekanı Sil"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
