@@ -5,10 +5,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 import { GuestMenuExperience } from "@/components/GuestMenuExperience";
+import { VENUE_THEMES } from "@/lib/themes";
+import type { VenueThemeId } from "@/lib/types";
 
 function VenueMenuInner({ slug }: { slug: string }) {
   const searchParams = useSearchParams();
   const masa = searchParams.get("masa") || undefined;
+  const rawTema = searchParams.get("tema") as VenueThemeId | null;
+  const themeOverride =
+    rawTema && rawTema in VENUE_THEMES ? rawTema : undefined;
 
   return (
     <div className="min-h-dvh bg-[#141210] sm:flex sm:flex-col sm:items-center sm:py-6">
@@ -32,7 +37,11 @@ function VenueMenuInner({ slug }: { slug: string }) {
 
       {/* Mobile-first luxury frame */}
       <div className="mx-auto min-h-dvh w-full max-w-[460px] overflow-x-clip shadow-2xl sm:min-h-[820px] sm:overflow-hidden sm:rounded-[34px] sm:border sm:border-white/15">
-        <GuestMenuExperience slug={slug} tableParam={masa} />
+        <GuestMenuExperience
+          slug={slug}
+          tableParam={masa}
+          themeOverride={themeOverride}
+        />
       </div>
     </div>
   );

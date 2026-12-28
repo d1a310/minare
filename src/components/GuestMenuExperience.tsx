@@ -112,7 +112,7 @@ export function GuestMenuExperience({
     }
   }, [bundle?.venue.id, bundle?.venue.view_count, embedded]);
 
-  // Stable Realtime subscription (only reconnects when venue id changes)
+  // Stable Realtime subscription
   useEffect(() => {
     const venueId = bundle?.venue.id;
     if (!venueId) return;
@@ -146,7 +146,8 @@ export function GuestMenuExperience({
         return false;
       }
       if (q) {
-        const hay = `${item.name_tr} ${item.name_en} ${item.description_tr} ${item.description_en}`.toLowerCase();
+        const hay =
+          `${item.name_tr} ${item.name_en} ${item.description_tr} ${item.description_en}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
@@ -256,12 +257,12 @@ export function GuestMenuExperience({
 
   if (!bundle) {
     return (
-      <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 bg-[#F5F1E8] p-8 text-center text-[#141210]">
+      <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-4 bg-[#F4F2EE] p-8 text-center text-[#111111]">
         <MinareLogo />
         <h1 className="font-serif-editorial text-3xl font-semibold">
           Mekan bulunamadı
         </h1>
-        <p className="max-w-sm text-sm text-[#686056]">
+        <p className="max-w-sm text-sm text-[#6E6D6A]">
           Bu QR koda ait menü henüz yayında değil veya adres değişmiş olabilir.
         </p>
       </div>
@@ -269,8 +270,92 @@ export function GuestMenuExperience({
   }
 
   const { venue } = bundle;
+  const layout = theme.layout;
   const formatPrice = (price: number) =>
     `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(price)} ${venue.currency}`;
+
+  // Reusable floating top utility strip (adapts cleanly to dark/light header)
+  const renderUtilityBar = (overPhoto: boolean) => (
+    <div
+      className={`flex items-center justify-between px-4 ${
+        overPhoto
+          ? `absolute inset-x-0 top-0 z-10 ${embedded ? "pt-9" : "pt-4"}`
+          : `${embedded ? "pt-9 pb-2" : "pt-4 pb-2"}`
+      }`}
+    >
+      <span
+        className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold tracking-wide backdrop-blur-xl"
+        style={
+          overPhoto
+            ? {
+                backgroundColor: "rgba(0,0,0,0.45)",
+                borderColor: "rgba(255,255,255,0.22)",
+                color: "#FFFFFF",
+              }
+            : {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                color: theme.ink,
+              }
+        }
+      >
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+        </span>
+        {tableLabel}
+      </span>
+
+      <div className="flex items-center gap-2">
+        {venue.wifi_name && (
+          <button
+            type="button"
+            onClick={() => setWifiOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur-xl transition active:scale-94"
+            style={
+              overPhoto
+                ? {
+                    backgroundColor: "rgba(0,0,0,0.45)",
+                    borderColor: "rgba(255,255,255,0.22)",
+                    color: "#FFFFFF",
+                  }
+                : {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    color: theme.ink,
+                  }
+            }
+            aria-label="Wi-Fi Bilgileri"
+          >
+            <Wifi className="h-3.5 w-3.5" />
+            Wi-Fi
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setLang((prev) => (prev === "tr" ? "en" : "tr"))}
+          className="inline-flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-[11px] font-bold tracking-wider backdrop-blur-xl transition active:scale-94"
+          style={
+            overPhoto
+              ? {
+                  backgroundColor: "rgba(0,0,0,0.45)",
+                  borderColor: "rgba(255,255,255,0.22)",
+                  color: "#FFFFFF",
+                }
+              : {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  color: theme.ink,
+                }
+          }
+          aria-label="Dil Değiştir"
+        >
+          <Globe className="h-3.5 w-3.5" />
+          {lang === "tr" ? "EN" : "TR"}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -280,196 +365,416 @@ export function GuestMenuExperience({
         color: theme.ink,
       }}
     >
+      {/* Inline Wi-Fi Popover (Shared Across All 6 Architectures) */}
+      {wifiOpen && (
+        <div
+          className="fixed right-5 top-16 z-40 w-64 rounded-2xl border p-3.5 shadow-2xl backdrop-blur-2xl"
+          style={{
+            backgroundColor: theme.isDark
+              ? "rgba(20,20,22,0.96)"
+              : "rgba(255,255,255,0.97)",
+            borderColor: theme.border,
+            color: theme.ink,
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <span
+              className="text-[11px] font-semibold uppercase tracking-[0.16em]"
+              style={{ color: theme.inkMuted }}
+            >
+              Misafir Wi-Fi
+            </span>
+            <button
+              type="button"
+              onClick={() => setWifiOpen(false)}
+              className="rounded-full p-1 opacity-70 hover:opacity-100"
+              aria-label="Kapat"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <p className="mt-1.5 text-sm font-semibold">{venue.wifi_name}</p>
+          <div
+            className="mt-2 flex items-center justify-between rounded-xl border px-3 py-2"
+            style={{ borderColor: theme.border }}
+          >
+            <code className="font-mono text-xs">{venue.wifi_password}</code>
+            <button
+              type="button"
+              onClick={handleCopyWifi}
+              className="text-xs font-semibold"
+              style={{ color: theme.accent }}
+            >
+              {wifiCopied ? "Kopyalandı ✓" : "Kopyala"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ================================================================
-          1. FULL-BLEED EDITORIAL HERO HEADER
+          1. SIX RADICALLY DISTINCT HERO ARCHITECTURES
          ================================================================ */}
-      <header className="relative overflow-hidden">
-        <div className={`relative w-full ${embedded ? "h-60" : "h-80 sm:h-88"}`}>
-          {venue.hero_image ? (
+      {layout === "michelin" && (
+        /* 1A. ATELIER — Dark Michelin Monolith with Centered Gold Ornament */
+        <header className="relative overflow-hidden">
+          <div className={`relative w-full ${embedded ? "h-64" : "h-84"}`}>
             <img
-              src={venue.hero_image}
+              src={venue.hero_image || "/images/sira-hero.jpg"}
               alt={venue.name}
               className="h-full w-full object-cover"
               fetchPriority="high"
             />
-          ) : (
-            <div className="h-full w-full" style={{ backgroundColor: theme.surfaceElevated }} />
-          )}
-          <div
-            className="absolute inset-0"
-            style={{
-              background: theme.isDark
-                ? "linear-gradient(180deg, rgba(11,11,12,0.5) 0%, rgba(11,11,12,0.18) 38%, rgba(11,11,12,0.75) 75%, #0B0B0C 100%)"
-                : `linear-gradient(180deg, rgba(15,15,17,0.42) 0%, rgba(15,15,17,0.12) 38%, rgba(15,15,17,0.48) 72%, ${theme.bg} 100%)`,
-            }}
-          />
-
-          {/* Top Bar Controls */}
-          <div
-            className={`absolute inset-x-0 top-0 flex items-center justify-between px-4 ${
-              embedded ? "pt-9" : "pt-4"
-            }`}
-          >
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/45 px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-white shadow-lg backdrop-blur-xl">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-              </span>
-              {tableLabel}
-            </span>
-
-            <div className="flex items-center gap-2">
-              {venue.wifi_name && (
-                <button
-                  type="button"
-                  onClick={() => setWifiOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/45 px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl transition hover:bg-black/65 active:scale-95"
-                  aria-label="Wi-Fi Bilgileri"
-                >
-                  <Wifi className="h-3.5 w-3.5" />
-                  Wi-Fi
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setLang((prev) => (prev === "tr" ? "en" : "tr"))}
-                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/45 px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-white shadow-lg backdrop-blur-xl transition hover:bg-black/65 active:scale-95"
-                aria-label="Dil Değiştir"
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(9,9,11,0.52) 0%, rgba(9,9,11,0.28) 38%, rgba(9,9,11,0.86) 78%, #09090B 100%)",
+              }}
+            />
+            {renderUtilityBar(true)}
+            <div className="absolute inset-x-0 bottom-0 px-6 pb-5 text-center">
+              <p
+                className="text-[10px] font-semibold uppercase tracking-[0.34em]"
+                style={{ color: theme.accent }}
               >
-                <Globe className="h-3.5 w-3.5" />
-                {lang === "tr" ? "EN" : "TR"}
-              </button>
+                ◆ {venue.hours} · {lang === "tr" ? "AÇIK" : "OPEN"} ◆
+              </p>
+              <h1
+                className={`${theme.displayFontClass} mt-1.5 text-4xl font-semibold italic leading-[1.02] tracking-tight`}
+              >
+                {venue.name}
+              </h1>
+              <p
+                className="mx-auto mt-1.5 max-w-xs text-xs"
+                style={{ color: theme.inkMuted }}
+              >
+                {venue.subtitle}
+              </p>
+              <div
+                className="mx-auto mt-4 h-px w-16"
+                style={{ backgroundColor: theme.accent }}
+              />
             </div>
           </div>
+        </header>
+      )}
 
-          {/* Inline Wi-Fi Quick Card */}
-          {wifiOpen && (
+      {layout === "magazine" && (
+        /* 1B. ROASTERY — Framed Kinfolk Editorial Print Magazine Cover */
+        <header className="pb-2">
+          {renderUtilityBar(false)}
+          <div className="px-5 pt-2">
             <div
-              className="absolute right-4 top-14 z-20 w-64 rounded-2xl border p-3.5 shadow-2xl backdrop-blur-xl"
-              style={{
-                backgroundColor: theme.isDark
-                  ? "rgba(22,20,18,0.95)"
-                  : "rgba(255,255,255,0.96)",
-                borderColor: theme.border,
-                color: theme.ink,
-              }}
+              className="flex items-center justify-between border-y py-2 text-[10px] font-semibold uppercase tracking-[0.22em]"
+              style={{ borderColor: theme.border, color: theme.inkMuted }}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: theme.inkMuted }}>
-                  Misafir Wi-Fi
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setWifiOpen(false)}
-                  className="rounded-full p-1 opacity-70 hover:opacity-100"
-                  aria-label="Kapat"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <p className="mt-1.5 text-sm font-semibold">{venue.wifi_name}</p>
-              <div className="mt-2 flex items-center justify-between rounded-xl border px-3 py-2" style={{ borderColor: theme.border }}>
-                <code className="font-mono text-xs">{venue.wifi_password}</code>
-                <button
-                  type="button"
-                  onClick={handleCopyWifi}
-                  className="text-xs font-semibold"
-                  style={{ color: theme.accent }}
-                >
-                  {wifiCopied ? "Kopyalandı ✓" : "Kopyala"}
-                </button>
-              </div>
+              <span>{lang === "tr" ? "SEÇKİ · GÜNLÜK MENÜ" : "EDITION · DAILY MENU"}</span>
+              <span style={{ color: theme.accent }}>{venue.hours}</span>
             </div>
-          )}
-
-          {/* Venue Title Block */}
-          <div className="absolute inset-x-0 bottom-0 px-5 pb-4">
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.26em]"
-              style={{ color: theme.accent }}
-            >
-              {venue.hours} · {lang === "tr" ? "Açık" : "Open Now"}
-            </p>
             <h1
-              className={`${theme.displayFontClass} mt-1 text-3xl font-semibold leading-[1.04] tracking-tight sm:text-4xl`}
-              style={{ color: theme.ink }}
+              className={`${theme.displayFontClass} mt-3 text-[34px] font-semibold leading-[1.03] tracking-tight`}
             >
               {venue.name}
             </h1>
-            <p className="mt-1 text-xs sm:text-sm" style={{ color: theme.inkMuted }}>
+            <p className="mt-1 text-xs" style={{ color: theme.inkMuted }}>
+              {venue.subtitle}
+            </p>
+            <div
+              className="mt-4 overflow-hidden rounded-[26px] border p-1.5 shadow-[0_14px_34px_-18px_rgba(31,24,20,0.28)]"
+              style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+            >
+              <div className={`overflow-hidden rounded-[20px] ${embedded ? "h-40" : "h-52"}`}>
+                <img
+                  src={venue.hero_image || "/images/nora-hero.jpg"}
+                  alt={venue.name}
+                  className="h-full w-full object-cover"
+                  fetchPriority="high"
+                />
+              </div>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {layout === "swiss" && (
+        /* 1C. BISTRO — High-Contrast Swiss Poster Typography & Sharp 2px Rules */
+        <header className="border-b-2" style={{ borderColor: theme.ink }}>
+          {renderUtilityBar(false)}
+          <div className="px-5 pb-5 pt-2">
+            <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
+              <span
+                className="px-2 py-0.5"
+                style={{ backgroundColor: theme.accent, color: theme.accentInk }}
+              >
+                OPEN // {venue.hours}
+              </span>
+              <span style={{ color: theme.inkMuted }}>NO. {tableLabel.toUpperCase()}</span>
+            </div>
+            <h1
+              className={`${theme.displayFontClass} mt-3 text-[38px] font-extrabold uppercase leading-[0.94] tracking-[-0.04em]`}
+            >
+              {venue.name}
+            </h1>
+            <p
+              className="mt-2 border-l-2 pl-3 text-xs font-medium"
+              style={{ borderColor: theme.accent, color: theme.inkMuted }}
+            >
+              {venue.subtitle}
+            </p>
+            <div
+              className={`mt-4 overflow-hidden border-2 ${embedded ? "h-36" : "h-48"}`}
+              style={{ borderColor: theme.ink }}
+            >
+              <img
+                src={venue.hero_image || "/images/fume-hero.jpg"}
+                alt={venue.name}
+                className="h-full w-full object-cover"
+                fetchPriority="high"
+              />
+            </div>
+          </div>
+        </header>
+      )}
+
+      {layout === "coastal" && (
+        /* 1D. EGE — Sun-Drenched Whitewashed Mediterranean Archway Portal */
+        <header className="pb-3">
+          {renderUtilityBar(false)}
+          <div className="px-6 pt-3 text-center">
+            <p
+              className="text-[10px] font-semibold uppercase tracking-[0.28em]"
+              style={{ color: theme.accent }}
+            >
+              {venue.hours} · {lang === "tr" ? "SAHİL SOFRASI" : "COASTAL TABLE"}
+            </p>
+            <h1
+              className={`${theme.displayFontClass} mt-1.5 text-4xl font-semibold leading-[1.02] tracking-tight`}
+            >
+              {venue.name}
+            </h1>
+            <p className="mt-1 text-xs" style={{ color: theme.inkMuted }}>
+              {venue.subtitle}
+            </p>
+            {/* Sculpted Mediterranean Archway Frame */}
+            <div
+              className="mx-auto mt-5 max-w-[310px] overflow-hidden rounded-t-[160px] rounded-b-[20px] border-2 p-2 shadow-[0_20px_44px_-20px_rgba(18,75,148,0.28)]"
+              style={{
+                borderColor: `${theme.accent}38`,
+                backgroundColor: theme.surface,
+              }}
+            >
+              <div
+                className={`overflow-hidden rounded-t-[150px] rounded-b-[14px] ${
+                  embedded ? "h-44" : "h-56"
+                }`}
+              >
+                <img
+                  src={venue.hero_image || "/images/sira-hero.jpg"}
+                  alt={venue.name}
+                  className="h-full w-full object-cover"
+                  fetchPriority="high"
+                />
+              </div>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {layout === "botanical" && (
+        /* 1E. BOTANİK — Emerald Conservatory Framed Sanctuary Card */
+        <header className="pb-3">
+          {renderUtilityBar(false)}
+          <div className="px-4 pt-2">
+            <div
+              className="relative overflow-hidden rounded-[28px] border p-2"
+              style={{
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+              }}
+            >
+              <div
+                className={`relative overflow-hidden rounded-[22px] ${
+                  embedded ? "h-52" : "h-64"
+                }`}
+              >
+                <img
+                  src={venue.hero_image || "/images/sira-hero.jpg"}
+                  alt={venue.name}
+                  className="h-full w-full object-cover"
+                  fetchPriority="high"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(10,25,20,0.18) 0%, rgba(10,25,20,0.88) 100%)",
+                  }}
+                />
+                <div className="absolute inset-x-0 bottom-0 p-5">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] backdrop-blur-md"
+                    style={{
+                      borderColor: `${theme.accent}66`,
+                      backgroundColor: "rgba(10,25,20,0.55)",
+                      color: theme.accent,
+                    }}
+                  >
+                    <Leaf className="h-3 w-3" />
+                    {venue.hours}
+                  </span>
+                  <h1
+                    className={`${theme.displayFontClass} mt-2.5 text-3xl font-semibold leading-tight text-[#F2EFE6]`}
+                  >
+                    {venue.name}
+                  </h1>
+                  <p className="mt-1 text-xs text-[#C5D5CE]">{venue.subtitle}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {layout === "maison" && (
+        /* 1F. MAISON — Parisian Patisserie Silk Medallion Header */
+        <header className="pb-3">
+          {renderUtilityBar(false)}
+          <div className="px-6 pt-3 text-center">
+            <div
+              className="mx-auto inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.26em]"
+              style={{
+                borderColor: `${theme.accent}44`,
+                color: theme.accent,
+                backgroundColor: theme.surface,
+              }}
+            >
+              ✦ MAISON · {venue.hours} ✦
+            </div>
+
+            {/* Centered Parisian Oval Medallion Photo */}
+            <div
+              className="mx-auto mt-4 h-36 w-52 overflow-hidden rounded-full border p-1.5 shadow-[0_18px_40px_-18px_rgba(163,72,94,0.32)]"
+              style={{
+                borderColor: `${theme.accent}55`,
+                backgroundColor: theme.surface,
+              }}
+            >
+              <img
+                src={venue.hero_image || "/images/nora-cheesecake.jpg"}
+                alt={venue.name}
+                className="h-full w-full rounded-full object-cover"
+                fetchPriority="high"
+              />
+            </div>
+
+            <h1
+              className={`${theme.displayFontClass} mt-4 text-4xl font-semibold italic leading-none tracking-tight`}
+            >
+              {venue.name}
+            </h1>
+            <p className="mt-1.5 text-xs" style={{ color: theme.inkMuted }}>
               {venue.subtitle}
             </p>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* ================================================================
-          2. SIGNATURE HIGHLIGHTS HORIZONTAL CAROUSEL ("ŞEFİN İMZASI")
+          2. SIGNATURE HIGHLIGHTS CAROUSEL (Tailored to Theme)
          ================================================================ */}
-      {featuredItems.length > 0 && !searchQuery && activeCategoryId === "all" && activeTag === "all" && (
-        <section className="mt-4" aria-label={lang === "tr" ? "Şefin İmzası" : "Chef's Highlights"}>
-          <div className="mb-2.5 flex items-baseline justify-between px-5">
-            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: theme.inkMuted }}>
-              <Sparkles className="h-3.5 w-3.5" style={{ color: theme.accent }} />
-              {lang === "tr" ? "Şefin İmzası & Öne Çıkanlar" : "Chef's Signature Selection"}
-            </h2>
-            <span className="text-[11px]" style={{ color: theme.inkMuted }}>
-              {featuredItems.length} {lang === "tr" ? "seçki" : "picks"}
-            </span>
-          </div>
-
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-3">
-            {featuredItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSelectedItem(item)}
-                className="group relative w-[78%] max-w-[290px] shrink-0 snap-start overflow-hidden border text-left shadow-[0_14px_34px_-18px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98]"
-                style={{
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                  borderRadius: theme.radiusCard,
-                }}
+      {featuredItems.length > 0 &&
+        !searchQuery &&
+        activeCategoryId === "all" &&
+        activeTag === "all" && (
+          <section
+            className="mt-4"
+            aria-label={lang === "tr" ? "Şefin İmzası" : "Chef's Highlights"}
+          >
+            <div className="mb-2.5 flex items-baseline justify-between px-5">
+              <h2
+                className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.22em]"
+                style={{ color: theme.inkMuted }}
               >
-                <div className="relative h-40 w-full overflow-hidden">
-                  <img
-                    src={item.image_url || venue.hero_image}
-                    alt={lang === "tr" ? item.name_tr : item.name_en || item.name_tr}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                  <span
-                    className="absolute left-3 top-3 rounded-full border border-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-md"
-                    style={{
-                      backgroundColor: "rgba(13,12,11,0.62)",
-                      color: "#F4EFE6",
-                    }}
-                  >
-                    {lang === "tr" ? "İmza Tabak" : "Signature"}
-                  </span>
-                  <span
-                    className="tabular-price absolute bottom-3 right-3 rounded-full px-3 py-1 font-mono text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_rgba(0,0,0,0.35)]"
-                    style={{
-                      backgroundColor: theme.accent,
-                      color: theme.accentInk,
-                    }}
-                  >
-                    {formatPrice(item.price)}
-                  </span>
-                </div>
-                <div className="p-3.5">
-                  <h3 className={`${theme.displayFontClass} line-clamp-1 text-[19px] font-semibold leading-snug`}>
-                    {lang === "tr" ? item.name_tr : item.name_en || item.name_tr}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed" style={{ color: theme.inkMuted }}>
-                    {lang === "tr" ? item.description_tr : item.description_en || item.description_tr}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+                <Sparkles className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+                {lang === "tr"
+                  ? "Şefin İmzası & Öne Çıkanlar"
+                  : "Chef's Signature Selection"}
+              </h2>
+              <span className="font-mono text-[11px]" style={{ color: theme.inkMuted }}>
+                {featuredItems.length} {lang === "tr" ? "seçki" : "picks"}
+              </span>
+            </div>
+
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-3">
+              {featuredItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedItem(item)}
+                  className={`group relative w-[78%] max-w-[286px] shrink-0 snap-start overflow-hidden text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
+                    layout === "swiss"
+                      ? "border-2 shadow-none"
+                      : "border shadow-[0_14px_34px_-18px_rgba(0,0,0,0.3)]"
+                  }`}
+                  style={{
+                    backgroundColor: theme.surface,
+                    borderColor: layout === "swiss" ? theme.ink : theme.border,
+                    borderRadius: theme.radiusCard,
+                  }}
+                >
+                  <div className="relative h-38 w-full overflow-hidden">
+                    <img
+                      src={item.image_url || venue.hero_image}
+                      alt={lang === "tr" ? item.name_tr : item.name_en || item.name_tr}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-black/10 to-transparent" />
+                    <span
+                      className="absolute left-3 top-3 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-md"
+                      style={{
+                        borderRadius: theme.radiusPill,
+                        backgroundColor:
+                          layout === "swiss"
+                            ? theme.ink
+                            : "rgba(13,12,11,0.62)",
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      {lang === "tr" ? "İmza" : "Signature"}
+                    </span>
+                    <span
+                      className="tabular-price absolute bottom-3 right-3 px-3 py-1 font-mono text-xs font-bold shadow-md"
+                      style={{
+                        borderRadius: theme.radiusPill,
+                        backgroundColor: theme.accent,
+                        color: theme.accentInk,
+                      }}
+                    >
+                      {formatPrice(item.price)}
+                    </span>
+                  </div>
+                  <div className="p-3.5">
+                    <h3
+                      className={`${theme.displayFontClass} line-clamp-1 text-[18px] font-semibold leading-snug ${
+                        layout === "swiss" ? "uppercase tracking-tight" : ""
+                      }`}
+                    >
+                      {lang === "tr" ? item.name_tr : item.name_en || item.name_tr}
+                    </h3>
+                    <p
+                      className="mt-1 line-clamp-2 text-xs leading-relaxed"
+                      style={{ color: theme.inkMuted }}
+                    >
+                      {lang === "tr"
+                        ? item.description_tr
+                        : item.description_en || item.description_tr}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
       {/* ================================================================
           3. STICKY SEARCH + APPLE GLASS CATEGORY SCROLLER + DIETARY FILTERS
@@ -477,19 +782,16 @@ export function GuestMenuExperience({
       <div
         className="sticky top-0 z-10 mt-3 border-y py-3 backdrop-blur-2xl backdrop-saturate-180"
         style={{
-          backgroundColor: theme.isDark
-            ? `${theme.bg}DD`
-            : `${theme.bg}E6`,
-          borderColor: theme.border,
+          backgroundColor: theme.isDark ? `${theme.bg}DD` : `${theme.bg}E6`,
+          borderColor: layout === "swiss" ? theme.ink : theme.border,
         }}
       >
-        {/* Search bar */}
         <div className="px-5">
           <div
             className="flex items-center gap-2.5 border px-4 py-2.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] transition-all focus-within:ring-2"
             style={{
               backgroundColor: theme.surface,
-              borderColor: theme.border,
+              borderColor: layout === "swiss" ? theme.ink : theme.border,
               borderRadius: theme.radiusPill,
               // @ts-expect-error CSS custom ring color
               "--tw-ring-color": `${theme.accent}44`,
@@ -534,7 +836,12 @@ export function GuestMenuExperience({
               borderRadius: theme.radiusPill,
               backgroundColor: activeCategoryId === "all" ? theme.ink : theme.surface,
               color: activeCategoryId === "all" ? theme.bg : theme.ink,
-              borderColor: activeCategoryId === "all" ? theme.ink : theme.border,
+              borderColor:
+                activeCategoryId === "all"
+                  ? theme.ink
+                  : layout === "swiss"
+                    ? theme.ink
+                    : theme.border,
               boxShadow:
                 activeCategoryId === "all"
                   ? "0 6px 16px -6px rgba(0,0,0,0.35)"
@@ -555,7 +862,11 @@ export function GuestMenuExperience({
                   borderRadius: theme.radiusPill,
                   backgroundColor: active ? theme.ink : theme.surface,
                   color: active ? theme.bg : theme.ink,
-                  borderColor: active ? theme.ink : theme.border,
+                  borderColor: active
+                    ? theme.ink
+                    : layout === "swiss"
+                      ? theme.ink
+                      : theme.border,
                   boxShadow: active
                     ? "0 6px 16px -6px rgba(0,0,0,0.35)"
                     : "0 1px 2px rgba(0,0,0,0.04)",
@@ -576,13 +887,12 @@ export function GuestMenuExperience({
                 key={tag}
                 type="button"
                 onClick={() => setActiveTag(active ? "all" : tag)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all duration-150 active:scale-94"
+                className="inline-flex shrink-0 items-center gap-1 px-3 py-1.5 text-[11px] font-semibold transition-all duration-150 active:scale-94"
                 style={{
+                  borderRadius: theme.radiusPill,
                   backgroundColor: active ? theme.accent : theme.badgeBg,
                   color: active ? theme.accentInk : theme.ink,
-                  boxShadow: active
-                    ? `0 6px 16px -6px ${theme.accent}99`
-                    : "none",
+                  boxShadow: active ? `0 6px 16px -6px ${theme.accent}99` : "none",
                 }}
               >
                 {tag === "vegan" && <Leaf className="h-3 w-3" />}
@@ -595,7 +905,7 @@ export function GuestMenuExperience({
       </div>
 
       {/* ================================================================
-          4. EDITORIAL MENU SECTIONS
+          4. SIX DISTINCT MENU SECTION & CARD LAYOUTS
          ================================================================ */}
       <main className="space-y-8 px-5 pt-6">
         {groupedCategories.length === 0 ? (
@@ -625,57 +935,298 @@ export function GuestMenuExperience({
         ) : (
           groupedCategories.map(({ category, items }) => (
             <section key={category.id}>
-              <div className="mb-3.5 flex items-baseline justify-between border-b pb-2" style={{ borderColor: theme.border }}>
-                <h2 className={`${theme.displayFontClass} text-2xl font-semibold tracking-tight`}>
-                  {lang === "tr" ? category.name_tr : category.name_en || category.name_tr}
-                </h2>
-                <span className="font-mono text-[11px]" style={{ color: theme.inkMuted }}>
-                  {String(items.length).padStart(2, "0")}
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {items.map((item) => {
-                  const soldOut = !item.is_available;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedItem(item)}
-                      className={`group flex w-full items-stretch gap-3.5 border p-3.5 text-left shadow-[0_6px_22px_-14px_rgba(0,0,0,0.28)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.985] ${
-                        soldOut ? "opacity-55" : ""
-                      }`}
-                      style={{
-                        backgroundColor: theme.surface,
-                        borderColor: theme.border,
-                        borderRadius: theme.radiusCard,
-                      }}
+              {/* Category Header — Tailored to Layout */}
+              {layout === "michelin" || layout === "maison" || layout === "coastal" ? (
+                <div className="mb-4 text-center">
+                  <h2
+                    className={`${theme.displayFontClass} text-[28px] font-semibold leading-tight ${
+                      layout === "maison" || layout === "michelin" ? "italic" : ""
+                    }`}
+                  >
+                    {lang === "tr"
+                      ? category.name_tr
+                      : category.name_en || category.name_tr}
+                  </h2>
+                  <div className="mt-1.5 flex items-center justify-center gap-2">
+                    <span
+                      className="h-px w-8"
+                      style={{ backgroundColor: `${theme.accent}55` }}
+                    />
+                    <span
+                      className="font-mono text-[10px]"
+                      style={{ color: theme.accent }}
                     >
-                      <div className="flex min-w-0 flex-1 flex-col justify-between">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {soldOut && (
-                              <span className="rounded-full bg-rose-600/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-500">
-                                {lang === "tr" ? "Tükendi" : "Sold Out"}
-                              </span>
-                            )}
-                            {!soldOut &&
-                              item.tags.slice(0, 2).map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                                  style={{
-                                    backgroundColor: theme.badgeBg,
-                                    color: theme.accent,
-                                  }}
-                                >
-                                  {TAG_LABELS[tag]?.[lang] || tag}
-                                </span>
-                              ))}
-                          </div>
+                      {String(items.length).padStart(2, "0")}
+                    </span>
+                    <span
+                      className="h-px w-8"
+                      style={{ backgroundColor: `${theme.accent}55` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={`mb-3.5 flex items-baseline justify-between pb-2 ${
+                    layout === "swiss" ? "border-b-2" : "border-b"
+                  }`}
+                  style={{
+                    borderColor: layout === "swiss" ? theme.ink : theme.border,
+                  }}
+                >
+                  <h2
+                    className={`${theme.displayFontClass} text-2xl font-semibold tracking-tight ${
+                      layout === "swiss" ? "font-extrabold uppercase" : ""
+                    }`}
+                  >
+                    {lang === "tr"
+                      ? category.name_tr
+                      : category.name_en || category.name_tr}
+                  </h2>
+                  <span
+                    className="font-mono text-[11px] font-bold"
+                    style={{
+                      color: layout === "swiss" ? theme.accent : theme.inkMuted,
+                    }}
+                  >
+                    {String(items.length).padStart(2, "0")}
+                  </span>
+                </div>
+              )}
 
-                          <h3 className="mt-1.5 text-[15px] font-semibold leading-snug">
-                            {lang === "tr" ? item.name_tr : item.name_en || item.name_tr}
+              {/* LAYOUT A: MAGAZINE (2-Column Kinfolk Visual Grid) */}
+              {layout === "magazine" && (
+                <div className="grid grid-cols-2 gap-3">
+                  {items.map((item) => {
+                    const soldOut = !item.is_available;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedItem(item)}
+                        className={`group flex flex-col overflow-hidden border text-left shadow-[0_8px_24px_-14px_rgba(31,24,20,0.2)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
+                          soldOut ? "opacity-55" : ""
+                        }`}
+                        style={{
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                          borderRadius: theme.radiusCard,
+                        }}
+                      >
+                        <div className="relative aspect-[4/3] w-full overflow-hidden">
+                          <img
+                            src={item.image_url || venue.hero_image}
+                            alt={item.name_tr}
+                            loading="lazy"
+                            className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                              soldOut ? "grayscale" : ""
+                            }`}
+                          />
+                          <span
+                            className="tabular-price absolute bottom-2 right-2 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold shadow"
+                            style={{
+                              backgroundColor: soldOut
+                                ? "#71717A"
+                                : theme.accent,
+                              color: "#FFFFFF",
+                            }}
+                          >
+                            {soldOut
+                              ? lang === "tr"
+                                ? "Tükendi"
+                                : "Sold Out"
+                              : formatPrice(item.price)}
+                          </span>
+                        </div>
+                        <div className="flex flex-1 flex-col justify-between p-3">
+                          <div>
+                            <h3 className="line-clamp-2 text-[13px] font-bold leading-snug">
+                              {lang === "tr"
+                                ? item.name_tr
+                                : item.name_en || item.name_tr}
+                            </h3>
+                            <p
+                              className="mt-1 line-clamp-2 text-[11px] leading-relaxed"
+                              style={{ color: theme.inkMuted }}
+                            >
+                              {lang === "tr"
+                                ? item.description_tr
+                                : item.description_en || item.description_tr}
+                            </p>
+                          </div>
+                          <span
+                            className="mt-2 inline-flex items-center gap-1 text-[10px]"
+                            style={{ color: theme.inkMuted }}
+                          >
+                            <Clock className="h-2.5 w-2.5" />
+                            {item.prep_minutes} dk
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* LAYOUT B: SWISS (Zero-Fluff Sharp Poster Rows with 01/02 Indices) */}
+              {layout === "swiss" && (
+                <div
+                  className="divide-y-2 border-y-2"
+                  style={{
+                    borderColor: theme.ink,
+                    // @ts-expect-error divide color
+                    "--tw-divide-opacity": 1,
+                  }}
+                >
+                  {items.map((item, idx) => {
+                    const soldOut = !item.is_available;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedItem(item)}
+                        className={`group flex w-full items-center gap-3.5 py-3.5 text-left transition active:opacity-75 ${
+                          soldOut ? "opacity-50" : ""
+                        }`}
+                        style={{
+                          borderColor: "rgba(11,11,11,0.16)",
+                        }}
+                      >
+                        <span
+                          className="w-6 shrink-0 font-mono text-xs font-bold"
+                          style={{ color: theme.accent }}
+                        >
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-grotesk-display text-[15px] font-extrabold uppercase leading-tight tracking-tight">
+                            {lang === "tr"
+                              ? item.name_tr
+                              : item.name_en || item.name_tr}
+                          </h3>
+                          <p
+                            className="mt-1 line-clamp-2 text-xs leading-snug"
+                            style={{ color: theme.inkMuted }}
+                          >
+                            {lang === "tr"
+                              ? item.description_tr
+                              : item.description_en || item.description_tr}
+                          </p>
+                          <div className="mt-2 flex items-center gap-2">
+                            <span
+                              className="tabular-price inline-block px-2 py-0.5 font-mono text-xs font-bold"
+                              style={{
+                                backgroundColor: soldOut
+                                  ? "#71717A"
+                                  : theme.ink,
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              {soldOut
+                                ? lang === "tr"
+                                  ? "TÜKENDİ"
+                                  : "SOLD OUT"
+                                : formatPrice(item.price)}
+                            </span>
+                            <span
+                              className="font-mono text-[10px]"
+                              style={{ color: theme.inkMuted }}
+                            >
+                              {item.prep_minutes}M
+                            </span>
+                          </div>
+                        </div>
+                        {item.image_url && (
+                          <div
+                            className="h-20 w-20 shrink-0 overflow-hidden border-2"
+                            style={{ borderColor: theme.ink }}
+                          >
+                            <img
+                              src={item.image_url}
+                              alt={item.name_tr}
+                              loading="lazy"
+                              className={`h-full w-full object-cover ${
+                                soldOut ? "grayscale" : ""
+                              }`}
+                            />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* LAYOUT C: BOTANICAL (Full-Bleed Wide Editorial Photo Showcase Cards) */}
+              {layout === "botanical" && (
+                <div className="space-y-4">
+                  {items.map((item) => {
+                    const soldOut = !item.is_available;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedItem(item)}
+                        className={`group block w-full overflow-hidden border text-left shadow-[0_16px_38px_-18px_rgba(0,0,0,0.65)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
+                          soldOut ? "opacity-55" : ""
+                        }`}
+                        style={{
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                          borderRadius: theme.radiusCard,
+                        }}
+                      >
+                        {item.image_url && (
+                          <div className="relative h-44 w-full overflow-hidden">
+                            <img
+                              src={item.image_url}
+                              alt={item.name_tr}
+                              loading="lazy"
+                              className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                                soldOut ? "grayscale" : ""
+                              }`}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#122720] via-transparent to-black/20" />
+                            <span
+                              className="tabular-price absolute bottom-3 right-3 rounded-full px-3.5 py-1 font-mono text-xs font-bold shadow-lg"
+                              style={{
+                                backgroundColor: theme.accent,
+                                color: theme.accentInk,
+                              }}
+                            >
+                              {soldOut
+                                ? lang === "tr"
+                                  ? "Tükendi"
+                                  : "Sold Out"
+                                : formatPrice(item.price)}
+                            </span>
+                          </div>
+                        )}
+                        <div className="p-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {item.tags.slice(0, 2).map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                                style={{
+                                  backgroundColor: theme.badgeBg,
+                                  color: theme.accent,
+                                }}
+                              >
+                                {TAG_LABELS[tag]?.[lang] || tag}
+                              </span>
+                            ))}
+                            <span
+                              className="ml-auto inline-flex items-center gap-1 text-[11px]"
+                              style={{ color: theme.inkMuted }}
+                            >
+                              <Clock className="h-3 w-3" />
+                              {item.prep_minutes} dk
+                            </span>
+                          </div>
+                          <h3 className={`${theme.displayFontClass} mt-2 text-xl font-semibold`}>
+                            {lang === "tr"
+                              ? item.name_tr
+                              : item.name_en || item.name_tr}
                           </h3>
                           <p
                             className="mt-1 line-clamp-2 text-xs leading-relaxed"
@@ -686,47 +1237,206 @@ export function GuestMenuExperience({
                               : item.description_en || item.description_tr}
                           </p>
                         </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-                        <div className="mt-3 flex items-center justify-between gap-2">
-                          <span
-                            className="tabular-price font-mono text-sm font-semibold"
-                            style={{ color: soldOut ? theme.inkMuted : theme.ink }}
+              {/* LAYOUT D: MAISON (Parisian Circular Dish Medallions & Silk Cards) */}
+              {layout === "maison" && (
+                <div className="space-y-3.5">
+                  {items.map((item) => {
+                    const soldOut = !item.is_available;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedItem(item)}
+                        className={`group flex w-full items-center gap-4 border p-3.5 text-left shadow-[0_10px_28px_-16px_rgba(163,72,94,0.22)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
+                          soldOut ? "opacity-55" : ""
+                        }`}
+                        style={{
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                          borderRadius: theme.radiusCard,
+                        }}
+                      >
+                        {item.image_url && (
+                          <div
+                            className="h-22 w-22 shrink-0 overflow-hidden rounded-full border-2 p-0.5"
+                            style={{ borderColor: `${theme.accent}44` }}
                           >
-                            {formatPrice(item.price)}
-                          </span>
-                          <span
-                            className="inline-flex items-center gap-1 text-[11px]"
+                            <img
+                              src={item.image_url}
+                              alt={item.name_tr}
+                              loading="lazy"
+                              className={`h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                                soldOut ? "grayscale" : ""
+                              }`}
+                            />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <h3 className={`${theme.displayFontClass} text-xl font-semibold leading-tight`}>
+                            {lang === "tr"
+                              ? item.name_tr
+                              : item.name_en || item.name_tr}
+                          </h3>
+                          <p
+                            className="mt-1 line-clamp-2 text-xs leading-relaxed"
                             style={{ color: theme.inkMuted }}
                           >
-                            <Clock className="h-3 w-3" />
-                            {item.prep_minutes} dk
-                          </span>
+                            {lang === "tr"
+                              ? item.description_tr
+                              : item.description_en || item.description_tr}
+                          </p>
+                          <div className="mt-2.5 flex items-center justify-between">
+                            <span
+                              className="tabular-price font-serif-editorial text-lg font-semibold italic"
+                              style={{ color: theme.accent }}
+                            >
+                              {soldOut
+                                ? lang === "tr"
+                                  ? "Tükendi"
+                                  : "Sold Out"
+                                : formatPrice(item.price)}
+                            </span>
+                            <span
+                              className="text-[11px]"
+                              style={{ color: theme.inkMuted }}
+                            >
+                              {item.prep_minutes} dk
+                            </span>
+                          </div>
                         </div>
-                      </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-                      {item.image_url && (
-                        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl ring-1 ring-inset ring-black/10 sm:h-28 sm:w-28">
-                          <img
-                            src={item.image_url}
-                            alt={item.name_tr}
-                            loading="lazy"
-                            className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
-                              soldOut ? "grayscale" : ""
-                            }`}
-                          />
+              {/* LAYOUT E: MICHELIN & COASTAL (Refined Fine Dining / Coastal Cards) */}
+              {(layout === "michelin" || layout === "coastal") && (
+                <div className={layout === "michelin" ? "divide-y" : "space-y-3.5"} style={{ borderColor: theme.border }}>
+                  {items.map((item) => {
+                    const soldOut = !item.is_available;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedItem(item)}
+                        className={`group flex w-full items-stretch gap-3.5 text-left transition-all duration-200 active:scale-[0.985] ${
+                          layout === "michelin"
+                            ? "py-4 hover:opacity-95"
+                            : "border p-3.5 shadow-[0_10px_28px_-16px_rgba(18,75,148,0.18)] hover:-translate-y-0.5"
+                        } ${soldOut ? "opacity-55" : ""}`}
+                        style={
+                          layout === "michelin"
+                            ? { borderColor: theme.border }
+                            : {
+                                backgroundColor: theme.surface,
+                                borderColor: theme.border,
+                                borderRadius: theme.radiusCard,
+                              }
+                        }
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col justify-between">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {soldOut && (
+                                <span className="rounded-full bg-rose-600/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-500">
+                                  {lang === "tr" ? "Tükendi" : "Sold Out"}
+                                </span>
+                              )}
+                              {!soldOut &&
+                                item.tags.slice(0, 2).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                    style={{
+                                      backgroundColor: theme.badgeBg,
+                                      color: theme.accent,
+                                    }}
+                                  >
+                                    {TAG_LABELS[tag]?.[lang] || tag}
+                                  </span>
+                                ))}
+                            </div>
+
+                            <h3
+                              className={`${
+                                layout === "michelin"
+                                  ? `${theme.displayFontClass} text-[21px]`
+                                  : "text-[15.5px]"
+                              } mt-1.5 font-semibold leading-snug`}
+                            >
+                              {lang === "tr"
+                                ? item.name_tr
+                                : item.name_en || item.name_tr}
+                            </h3>
+                            <p
+                              className="mt-1 line-clamp-2 text-xs leading-relaxed"
+                              style={{ color: theme.inkMuted }}
+                            >
+                              {lang === "tr"
+                                ? item.description_tr
+                                : item.description_en || item.description_tr}
+                            </p>
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between gap-2">
+                            <span
+                              className="tabular-price font-mono text-sm font-semibold"
+                              style={{
+                                color:
+                                  layout === "michelin"
+                                    ? theme.accent
+                                    : theme.ink,
+                              }}
+                            >
+                              {formatPrice(item.price)}
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-1 text-[11px]"
+                              style={{ color: theme.inkMuted }}
+                            >
+                              <Clock className="h-3 w-3" />
+                              {item.prep_minutes} dk
+                            </span>
+                          </div>
                         </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+
+                        {item.image_url && (
+                          <div
+                            className={`relative h-24 w-24 shrink-0 overflow-hidden sm:h-28 sm:w-28 ${
+                              layout === "coastal"
+                                ? "rounded-t-[48px] rounded-b-[14px] ring-1 ring-[#124B94]/15"
+                                : "rounded-2xl ring-1 ring-inset ring-white/15"
+                            }`}
+                          >
+                            <img
+                              src={item.image_url}
+                              alt={item.name_tr}
+                              loading="lazy"
+                              className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                                soldOut ? "grayscale" : ""
+                              }`}
+                            />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           ))
         )}
       </main>
 
       {/* ================================================================
-          5. VENUE FOOTER & MINARE SIGNATURE
+          5. VENUE FOOTER & QUICK ACTION PILLS
          ================================================================ */}
       <footer
         className="mx-5 mt-10 border-t pt-6 pb-4 text-xs"
@@ -855,15 +1565,21 @@ export function GuestMenuExperience({
             setCallError(null);
             setWaiterOpen(true);
           }}
-          className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-full px-3 py-2.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]"
+          className="pointer-events-auto flex w-full items-center justify-between gap-3 px-3 py-2.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]"
           style={{
-            backgroundColor: theme.isDark
-              ? "rgba(24, 24, 27, 0.86)"
-              : "rgba(17, 17, 19, 0.9)",
+            borderRadius: layout === "swiss" ? "10px" : "999px",
+            backgroundColor:
+              layout === "coastal"
+                ? "rgba(13, 35, 64, 0.9)"
+                : layout === "botanical"
+                  ? "rgba(14, 34, 27, 0.9)"
+                  : layout === "maison"
+                    ? "rgba(40, 21, 27, 0.9)"
+                    : "rgba(17, 17, 19, 0.9)",
             backdropFilter: "blur(26px) saturate(190%)",
             WebkitBackdropFilter: "blur(26px) saturate(190%)",
             color: "#FAFAFA",
-            border: "0.5px solid rgba(255,255,255,0.18)",
+            border: "0.5px solid rgba(255,255,255,0.2)",
             boxShadow:
               "inset 0 0.5px 0 rgba(255,255,255,0.24), 0 20px 44px -12px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.25)",
           }}
@@ -894,14 +1610,14 @@ export function GuestMenuExperience({
               </span>
             </span>
           </span>
-          <span className="shrink-0 whitespace-nowrap rounded-full border border-white/12 bg-white/10 px-3.5 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-white">
+          <span className="shrink-0 whitespace-nowrap rounded-full border border-white/14 bg-white/10 px-3.5 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-white">
             {tableLabel}
           </span>
         </button>
       </div>
 
       {/* ================================================================
-          7. DISH DETAIL BOTTOM SHEET (Native <dialog> per Modern Web Guidance)
+          7. DISH DETAIL BOTTOM SHEET
          ================================================================ */}
       <ModalSheet
         open={Boolean(selectedItem)}
@@ -918,7 +1634,6 @@ export function GuestMenuExperience({
             }}
           >
             <div className="relative h-64 w-full sm:h-68">
-              {/* Mobile drag handle indicator */}
               <div className="pointer-events-none absolute left-1/2 top-2.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-white/55 sm:hidden" />
               <img
                 src={selectedItem.image_url || venue.hero_image}
@@ -930,7 +1645,7 @@ export function GuestMenuExperience({
                 type="button"
                 onClick={() => setSelectedItem(null)}
                 autoFocus
-                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:bg-black/75 active:scale-92"
                 aria-label="Kapat"
               >
                 <X className="h-4 w-4" />
@@ -979,7 +1694,6 @@ export function GuestMenuExperience({
                   : selectedItem.description_en || selectedItem.description_tr}
               </p>
 
-              {/* Nutrition & Prep Meta */}
               <div
                 className="mt-4 flex flex-wrap gap-3 border-y py-3 text-xs"
                 style={{ borderColor: theme.border, color: theme.inkMuted }}
@@ -990,9 +1704,7 @@ export function GuestMenuExperience({
                     ? `Hazırlama: ~${selectedItem.prep_minutes} dk`
                     : `Prep: ~${selectedItem.prep_minutes} min`}
                 </span>
-                {selectedItem.calories ? (
-                  <span>· {selectedItem.calories} kcal</span>
-                ) : null}
+                {selectedItem.calories ? <span>· {selectedItem.calories} kcal</span> : null}
                 {selectedItem.allergens.length > 0 && (
                   <span>
                     · {lang === "tr" ? "Alerjen:" : "Allergens:"}{" "}
@@ -1003,7 +1715,6 @@ export function GuestMenuExperience({
                 )}
               </div>
 
-              {/* Cross-sell Pairing Recommendation */}
               {pairedItem && pairedItem.is_available && (
                 <div className="mt-4">
                   <p
@@ -1015,7 +1726,7 @@ export function GuestMenuExperience({
                   <button
                     type="button"
                     onClick={() => setSelectedItem(pairedItem)}
-                    className="flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition hover:opacity-90"
+                    className="flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition hover:opacity-90 active:scale-[0.98]"
                     style={{
                       borderColor: theme.border,
                       backgroundColor: theme.surfaceElevated,
@@ -1085,8 +1796,10 @@ export function GuestMenuExperience({
             borderColor: theme.border,
           }}
         >
-          {/* Mobile drag handle indicator */}
-          <div className="mx-auto mb-4 h-1 w-10 rounded-full opacity-25 sm:hidden" style={{ backgroundColor: theme.ink }} />
+          <div
+            className="mx-auto mb-4 h-1 w-10 rounded-full opacity-25 sm:hidden"
+            style={{ backgroundColor: theme.ink }}
+          />
           <div className="flex items-center justify-between">
             <div>
               <p
@@ -1102,7 +1815,7 @@ export function GuestMenuExperience({
             <button
               type="button"
               onClick={() => setWaiterOpen(false)}
-              className="flex h-9 w-9 items-center justify-center rounded-full border"
+              className="flex h-9 w-9 items-center justify-center rounded-full border transition active:scale-92"
               style={{ borderColor: theme.border }}
               aria-label="Kapat"
             >
@@ -1127,7 +1840,7 @@ export function GuestMenuExperience({
               <button
                 type="button"
                 onClick={() => setWaiterOpen(false)}
-                className="mt-6 rounded-full px-6 py-2.5 text-xs font-bold"
+                className="mt-6 rounded-full px-6 py-2.5 text-xs font-bold transition active:scale-95"
                 style={{
                   backgroundColor: theme.ink,
                   color: theme.bg,
@@ -1138,7 +1851,6 @@ export function GuestMenuExperience({
             </div>
           ) : (
             <form onSubmit={handleSendWaiterCall} className="mt-4 space-y-4">
-              {/* Table Picker */}
               <div>
                 <label className="mb-1.5 block text-xs font-semibold" style={{ color: theme.inkMuted }}>
                   {lang === "tr" ? "Masanız" : "Your Table"}
@@ -1152,7 +1864,7 @@ export function GuestMenuExperience({
                         key={label}
                         type="button"
                         onClick={() => setTableLabel(label)}
-                        className="shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition"
+                        className="shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition active:scale-92"
                         style={{
                           backgroundColor: selected ? theme.ink : "transparent",
                           color: selected ? theme.bg : theme.ink,
@@ -1166,7 +1878,6 @@ export function GuestMenuExperience({
                 </div>
               </div>
 
-              {/* Request Types — Apple Checkout Radio Cards */}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {(["order", "bill", "water", "general"] as WaiterRequestType[]).map(
                   (type) => {
@@ -1183,9 +1894,7 @@ export function GuestMenuExperience({
                           backgroundColor: active
                             ? theme.badgeBg
                             : theme.surfaceElevated,
-                          boxShadow: active
-                            ? `0 0 0 1px ${theme.accent}`
-                            : "none",
+                          boxShadow: active ? `0 0 0 1px ${theme.accent}` : "none",
                         }}
                       >
                         <span
@@ -1208,7 +1917,6 @@ export function GuestMenuExperience({
                 )}
               </div>
 
-              {/* Optional Note */}
               <div>
                 <input
                   type="text"

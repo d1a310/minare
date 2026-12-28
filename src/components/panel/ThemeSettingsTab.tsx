@@ -221,25 +221,108 @@ export function ThemeSettingsTab({
                 <h3 className={`${t.displayFontClass} mt-3 text-[21px] font-semibold leading-tight`}>
                   {t.nameTr}
                 </h3>
+                <p
+                  className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.14em]"
+                  style={{ color: t.accent }}
+                >
+                  {t.layoutBadgeTr}
+                </p>
                 <p className="mt-1 text-[11px] leading-relaxed opacity-75">
                   {t.taglineTr}
                 </p>
 
-                {/* Miniature dish preview strip */}
+                {/* Distinct Architectural Mini-Silhouette per Theme */}
                 <div
-                  className="mt-3.5 flex items-center justify-between rounded-xl border px-3 py-2 text-[10px]"
+                  className="mt-3.5 overflow-hidden border p-2.5 text-[10px]"
                   style={{
                     backgroundColor: t.surface,
-                    borderColor: t.border,
+                    borderColor: t.layout === "swiss" ? t.ink : t.border,
+                    borderRadius: t.layout === "swiss" ? "4px" : "14px",
                   }}
                 >
-                  <span className="font-semibold opacity-90">İmza Tabak</span>
-                  <span
-                    className="rounded-full px-2 py-0.5 font-mono font-bold"
-                    style={{ backgroundColor: t.accent, color: t.accentInk }}
-                  >
-                    490 ₺
-                  </span>
+                  {t.layout === "magazine" && (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div className="rounded-lg p-1.5" style={{ backgroundColor: t.surfaceElevated }}>
+                        <div className="h-5 rounded bg-current opacity-15" />
+                        <div className="mt-1 flex justify-between font-mono text-[9px] font-bold">
+                          <span>Latte</span>
+                          <span style={{ color: t.accent }}>165₺</span>
+                        </div>
+                      </div>
+                      <div className="rounded-lg p-1.5" style={{ backgroundColor: t.surfaceElevated }}>
+                        <div className="h-5 rounded bg-current opacity-15" />
+                        <div className="mt-1 flex justify-between font-mono text-[9px] font-bold">
+                          <span>Kruvasan</span>
+                          <span style={{ color: t.accent }}>155₺</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {t.layout === "swiss" && (
+                    <div className="space-y-1 font-mono text-[9px] font-bold">
+                      <div className="flex items-center justify-between border-b pb-1" style={{ borderColor: t.ink }}>
+                        <span>
+                          <em className="not-italic" style={{ color: t.accent }}>01</em> SMASH
+                        </span>
+                        <span className="px-1.5 py-0.5" style={{ backgroundColor: t.ink, color: "#fff" }}>445₺</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>
+                          <em className="not-italic" style={{ color: t.accent }}>02</em> FRIES
+                        </span>
+                        <span className="px-1.5 py-0.5" style={{ backgroundColor: t.ink, color: "#fff" }}>195₺</span>
+                      </div>
+                    </div>
+                  )}
+                  {t.layout === "coastal" && (
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className="h-9 w-8 shrink-0 rounded-t-full rounded-b-md"
+                        style={{ backgroundColor: `${t.accent}28` }}
+                      />
+                      <div className="flex-1">
+                        <div className="font-semibold">Kemerli Sahil Kartı</div>
+                        <div className="font-mono text-[9px]" style={{ color: t.accent }}>490 ₺</div>
+                      </div>
+                    </div>
+                  )}
+                  {t.layout === "botanical" && (
+                    <div>
+                      <div
+                        className="flex h-8 items-end justify-end rounded-lg p-1"
+                        style={{ backgroundColor: t.surfaceElevated }}
+                      >
+                        <span
+                          className="rounded-full px-2 py-0.5 font-mono text-[9px] font-bold"
+                          style={{ backgroundColor: t.accent, color: t.accentInk }}
+                        >
+                          540 ₺
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[9px] opacity-80">Tam Genişlik Sinema Kart</div>
+                    </div>
+                  )}
+                  {t.layout === "maison" && (
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className="h-8 w-8 shrink-0 rounded-full border-2"
+                        style={{ borderColor: t.accent, backgroundColor: t.surfaceElevated }}
+                      />
+                      <div className="flex-1">
+                        <div className="font-serif-editorial text-xs italic font-semibold">Parisien Madalyon</div>
+                        <div className="font-serif-editorial text-[11px] italic" style={{ color: t.accent }}>275 ₺</div>
+                      </div>
+                    </div>
+                  )}
+                  {t.layout === "michelin" && (
+                    <div className="text-center">
+                      <div className="font-serif-editorial text-xs italic">◆ İmza Tadım Listesi ◆</div>
+                      <div className="mt-1 flex items-center justify-between border-t pt-1 font-mono text-[9px]" style={{ borderColor: t.border }}>
+                        <span>Dana Lokum</span>
+                        <span style={{ color: t.accent }}>890 ₺</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </button>
             );

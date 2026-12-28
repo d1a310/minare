@@ -18,11 +18,14 @@ import { GuestMenuExperience } from "@/components/GuestMenuExperience";
 import { QrCodeCanvas } from "@/components/QrCodeCanvas";
 import { getBackendMode, listVenues } from "@/lib/store";
 import { VENUE_THEMES } from "@/lib/themes";
-import type { Venue } from "@/lib/types";
+import type { Venue, VenueThemeId } from "@/lib/types";
 
 export default function HomePage() {
   const [venues, setVenues] = useState<Venue[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>("sira-bistro");
+  const [previewTheme, setPreviewTheme] = useState<VenueThemeId | undefined>(
+    undefined
+  );
   const [origin, setOrigin] = useState<string>("https://minare.app");
   const [backendMode, setBackendMode] = useState<"supabase" | "demo">("demo");
 
@@ -41,7 +44,11 @@ export default function HomePage() {
 
   const activeVenue =
     venues.find((v) => v.slug === selectedSlug) || venues[0] || null;
-  const activeMenuUrl = `${origin}/m/${selectedSlug}?masa=07`;
+  const activeThemeId: VenueThemeId =
+    previewTheme || activeVenue?.theme || "atelier";
+  const activeMenuUrl = previewTheme
+    ? `${origin}/m/${selectedSlug}?masa=07&tema=${previewTheme}`
+    : `${origin}/m/${selectedSlug}?masa=07`;
 
   return (
     <div className="minare-grain min-h-dvh text-[#111111]">
@@ -119,7 +126,7 @@ export default function HomePage() {
             {/* Venue Concept Switcher — Apple Segmented Capsule */}
             <div className="mt-8">
               <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6E6D6A]">
-                Canlı Menüyü Değiştir &amp; İncele
+                1. Demo Mekan Seç
               </p>
               <div className="apple-segmented-track inline-flex flex-wrap gap-1 rounded-[22px] p-1.5 sm:rounded-full">
                 {venues.map((v) => {
@@ -129,7 +136,10 @@ export default function HomePage() {
                     <button
                       key={v.id}
                       type="button"
-                      onClick={() => setSelectedSlug(v.slug)}
+                      onClick={() => {
+                        setSelectedSlug(v.slug);
+                        setPreviewTheme(undefined);
+                      }}
                       className={`group flex items-center gap-2 rounded-full px-4 py-2 text-left text-xs font-semibold transition-all duration-200 active:scale-[0.97] ${
                         active
                           ? "apple-segmented-active"
@@ -141,6 +151,34 @@ export default function HomePage() {
                         style={{ backgroundColor: t.accent }}
                       />
                       <span>{v.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 6 Distinct Architecture Live Theme Morph Strip */}
+              <p className="mb-2.5 mt-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6E6D6A]">
+                2. 6 Farklı Menü Mimarisini Canlı Dene
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.keys(VENUE_THEMES) as VenueThemeId[]).map((tid) => {
+                  const t = VENUE_THEMES[tid];
+                  const isSelected = activeThemeId === tid;
+                  return (
+                    <button
+                      key={tid}
+                      type="button"
+                      onClick={() => setPreviewTheme(tid)}
+                      className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[11px] font-semibold transition-all active:scale-95 ${
+                        isSelected ? "btn-luxury-dark" : "btn-luxury-soft"
+                      }`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full ring-1 ring-white/25"
+                        style={{ backgroundColor: t.accent }}
+                      />
+                      <span>{t.nameTr.split("·")[0].trim()}</span>
+                      <span className="opacity-60">· {t.layoutBadgeTr.split(" ")[0]}</span>
                     </button>
                   );
                 })}
@@ -172,7 +210,11 @@ export default function HomePage() {
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Link
-                    href={`/m/${selectedSlug}?masa=07`}
+                    href={
+                      previewTheme
+                        ? `/m/${selectedSlug}?masa=07&tema=${previewTheme}`
+                        : `/m/${selectedSlug}?masa=07`
+                    }
                     className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4.5 py-2.5 text-xs font-semibold"
                   >
                     Menüyü Tam Ekran Aç
@@ -252,9 +294,10 @@ export default function HomePage() {
 
                   <div className="no-scrollbar h-[720px] overflow-y-auto rounded-[39px]">
                     <GuestMenuExperience
-                      key={selectedSlug}
+                      key={`${selectedSlug}-${activeThemeId}`}
                       slug={selectedSlug}
                       tableParam="07"
+                      themeOverride={previewTheme}
                       embedded
                     />
                   </div>
