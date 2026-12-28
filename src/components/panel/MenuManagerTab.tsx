@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Camera,
   Check,
+  Clock,
   Loader2,
   Pencil,
   Plus,
@@ -17,6 +18,7 @@ import {
   addCategory,
   deleteCategory,
   deleteMenuItem,
+  formatCategoryHours,
   renameCategory,
   reorderMenuItem,
   updateItemQuick,
@@ -46,6 +48,17 @@ const COMMON_ALLERGENS = [
   "Soya",
 ];
 
+const HOUR_PRESETS: {
+  label: string;
+  start: number | null;
+  end: number | null;
+}[] = [
+  { label: "Her Zaman", start: null, end: null },
+  { label: "Sabah / Kahvaltı (06–13)", start: 6, end: 13 },
+  { label: "Öğle & Akşam (12–23)", start: 12, end: 23 },
+  { label: "Akşam / Gece (17–03)", start: 17, end: 3 },
+];
+
 export function MenuManagerTab({
   venue,
   categories,
@@ -61,6 +74,8 @@ export function MenuManagerTab({
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [catTr, setCatTr] = useState("");
   const [catEn, setCatEn] = useState("");
+  const [catStartHour, setCatStartHour] = useState<number | null>(null);
+  const [catEndHour, setCatEndHour] = useState<number | null>(null);
 
   // Item modal
   const [editingItem, setEditingItem] = useState<Partial<MenuItem> | null>(null);
@@ -115,12 +130,21 @@ export function MenuManagerTab({
     e.preventDefault();
     if (!catTr.trim()) return;
     if (editingCatId) {
-      await renameCategory(venue.id, editingCatId, catTr, catEn);
+      await renameCategory(
+        venue.id,
+        editingCatId,
+        catTr,
+        catEn,
+        catStartHour,
+        catEndHour
+      );
     } else {
-      await addCategory(venue.id, catTr, catEn);
+      await addCategory(venue.id, catTr, catEn, catStartHour, catEndHour);
     }
     setCatTr("");
     setCatEn("");
+    setCatStartHour(null);
+    setCatEndHour(null);
     setEditingCatId(null);
     setAddingCat(false);
     await onRefresh();
@@ -245,6 +269,8 @@ export function MenuManagerTab({
               setEditingCatId(null);
               setCatTr("");
               setCatEn("");
+              setCatStartHour(null);
+              setCatEndHour(null);
               setAddingCat((v) => !v);
             }}
             className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold"
@@ -264,44 +290,120 @@ export function MenuManagerTab({
         </div>
       </div>
 
-      {/* Inline Add / Edit Category Form */}
+      {/* Inline Add / Edit Category Form with Smart Time-of-Day Scheduling */}
       {addingCat && (
         <form
           onSubmit={handleSaveCategory}
-          className="flex flex-col gap-2.5 rounded-2xl border border-[#B08448]/45 bg-white p-4 sm:flex-row sm:items-center"
+          className="card-luxury space-y-3.5 rounded-[22px] border border-[#9E7B47]/35 p-4 sm:p-5"
         >
-          <input
-            type="text"
-            required
-            autoFocus
-            value={catTr}
-            onChange={(e) => setCatTr(e.target.value)}
-            placeholder="Kategori adı (ör. Soğuk Kahveler)"
-            className="flex-1 rounded-xl border border-[#141210]/15 px-3.5 py-2 text-xs outline-none focus:border-[#141210]"
-          />
-          <input
-            type="text"
-            value={catEn}
-            onChange={(e) => setCatEn(e.target.value)}
-            placeholder="İngilizce (opsiyonel — ör. Iced Coffee)"
-            className="flex-1 rounded-xl border border-[#141210]/15 px-3.5 py-2 text-xs outline-none focus:border-[#141210]"
-          />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="rounded-full bg-[#141210] px-4 py-2 text-xs font-semibold text-[#F5F1E8]"
-            >
-              {editingCatId ? "Güncelle" : "Kaydet"}
-            </button>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              required
+              autoFocus
+              value={catTr}
+              onChange={(e) => setCatTr(e.target.value)}
+              placeholder="Kategori adı (ör. Kahvaltı & Kruvasan)"
+              className="flex-1 rounded-xl border border-black/12 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-[#111111]"
+            />
+            <input
+              type="text"
+              value={catEn}
+              onChange={(e) => setCatEn(e.target.value)}
+              placeholder="İngilizce (opsiyonel — ör. Breakfast)"
+              className="flex-1 rounded-xl border border-black/12 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-[#111111]"
+            />
+          </div>
+
+          <div className="rounded-2xl border border-black/[0.07] bg-[#F8F7F4] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#111111]">
+                <Clock className="h-3.5 w-3.5 text-[#9E7B47]" />
+                Akıllı Servis Saati (Opsiyonel)
+              </span>
+              <span className="text-[10px] text-[#6E6D6A]">
+                Aktif saatteki kategoriler misafir menüsünde otomatik en üste
+                çıkar
+              </span>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {HOUR_PRESETS.map((preset) => {
+                const active =
+                  catStartHour === preset.start && catEndHour === preset.end;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setCatStartHour(preset.start);
+                      setCatEndHour(preset.end);
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all active:scale-95 ${
+                      active ? "btn-luxury-dark" : "btn-luxury-soft"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {catStartHour !== null && catEndHour !== null && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#6E6D6A]">
+                  Başlangıç:
+                  <input
+                    type="number"
+                    min={0}
+                    max={23}
+                    value={catStartHour}
+                    onChange={(e) =>
+                      setCatStartHour(
+                        Math.max(0, Math.min(23, Number(e.target.value) || 0))
+                      )
+                    }
+                    className="w-16 rounded-lg border border-black/12 bg-white px-2 py-1 text-center font-mono text-xs font-bold text-[#111111] outline-none"
+                  />
+                  :00
+                </label>
+                <span className="text-[#6E6D6A]">–</span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#6E6D6A]">
+                  Bitiş:
+                  <input
+                    type="number"
+                    min={0}
+                    max={23}
+                    value={catEndHour}
+                    onChange={(e) =>
+                      setCatEndHour(
+                        Math.max(0, Math.min(23, Number(e.target.value) || 0))
+                      )
+                    }
+                    className="w-16 rounded-lg border border-black/12 bg-white px-2 py-1 text-center font-mono text-xs font-bold text-[#111111] outline-none"
+                  />
+                  :00
+                </label>
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => {
                 setAddingCat(false);
                 setEditingCatId(null);
               }}
-              className="rounded-full border border-[#141210]/20 px-3 py-2 text-xs"
+              className="btn-luxury-soft rounded-full px-4 py-2 text-xs font-semibold"
             >
               Vazgeç
+            </button>
+            <button
+              type="submit"
+              className="btn-luxury-dark rounded-full px-5 py-2 text-xs font-semibold"
+            >
+              {editingCatId ? "Kategoriyi Güncelle" : "Kategoriyi Kaydet"}
             </button>
           </div>
         </form>
@@ -323,18 +425,34 @@ export function MenuManagerTab({
           </button>
           {categories.map((cat) => {
             const count = items.filter((i) => i.category_id === cat.id).length;
+            const hours = formatCategoryHours(cat);
             return (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCat(cat.id)}
-                className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
                   selectedCat === cat.id
                     ? "border-[#141210] bg-[#141210] text-[#F5F1E8]"
                     : "border-[#141210]/15 bg-[#FBF9F4] text-[#141210]"
                 }`}
               >
-                {cat.name_tr} ({count})
+                <span>
+                  {cat.name_tr} ({count})
+                </span>
+                {hours && (
+                  <span
+                    className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
+                      selectedCat === cat.id
+                        ? "bg-white/15 text-[#CFA566]"
+                        : "bg-[#9E7B47]/12 text-[#876430]"
+                    }`}
+                  >
+                    <Clock className="h-2.5 w-2.5" />
+                    {String(cat.start_hour).padStart(2, "0")}–
+                    {String(cat.end_hour).padStart(2, "0")}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -348,12 +466,14 @@ export function MenuManagerTab({
                 setEditingCatId(activeCategoryObj.id);
                 setCatTr(activeCategoryObj.name_tr);
                 setCatEn(activeCategoryObj.name_en);
+                setCatStartHour(activeCategoryObj.start_hour ?? null);
+                setCatEndHour(activeCategoryObj.end_hour ?? null);
                 setAddingCat(true);
               }}
               className="inline-flex items-center gap-1 rounded-full border border-[#141210]/15 bg-white px-3 py-1 text-[11px] font-semibold text-[#141210]"
             >
               <Pencil className="h-3 w-3" />
-              Adını Değiştir
+              Düzenle / Saat
             </button>
             <button
               type="button"

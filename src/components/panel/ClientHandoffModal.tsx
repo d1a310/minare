@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { getVenueBaseUrl } from "@/lib/store";
 import type { Venue } from "@/lib/types";
 import { ModalSheet } from "../ModalSheet";
 
@@ -34,8 +35,9 @@ export function ClientHandoffModal({
 
   if (!venue) return null;
 
-  const menuUrl = `${origin}/m/${venue.slug}`;
-  const ownerPortalUrl = `${origin}/yonetim/${venue.slug}`;
+  const baseUrl = getVenueBaseUrl(venue, origin);
+  const menuUrl = `${baseUrl}/${venue.slug}`;
+  const ownerPortalUrl = `${baseUrl}/yonetim/${venue.slug}`;
   const pin = venue.owner_pin || "1234";
 
   const whatsappText = [

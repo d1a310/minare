@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Check, Copy, Download, Layers, Palette, Printer } from "lucide-react";
+import { Check, Copy, Download, Globe, Layers, Palette, Printer } from "lucide-react";
 import { QrCodeCanvas } from "../QrCodeCanvas";
+import { getVenueBaseUrl } from "@/lib/store";
 import { CURATED_ACCENT_SWATCHES } from "@/lib/themes";
 import type { Venue } from "@/lib/types";
 
@@ -125,10 +126,11 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
     setOrigin(window.location.origin);
   }, []);
 
+  const baseUrl = getVenueBaseUrl(venue, origin);
   const menuUrl =
     selectedTable === "all"
-      ? `${origin}/m/${venue.slug}`
-      : `${origin}/m/${venue.slug}?masa=${selectedTable}`;
+      ? `${baseUrl}/${venue.slug}`
+      : `${baseUrl}/${venue.slug}?masa=${selectedTable}`;
 
   const tableDisplay =
     selectedTable === "all" ? "DİJİTAL MENÜ" : `MASA ${selectedTable}`;
@@ -401,9 +403,15 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
 
           {/* Direct Link Copy */}
           <div className="rounded-2xl border border-black/[0.08] bg-[#F8F7F4] p-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#6E6D6A]">
-              QR Hedef Adresi
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#6E6D6A]">
+                QR Kısa Hedef Adresi
+              </p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#9E7B47] shadow-xs">
+                <Globe className="h-2.5 w-2.5" />
+                {venue.custom_domain ? "Özel Domain" : "Kısa Link"}
+              </span>
+            </div>
             <div className="mt-1.5 flex items-center justify-between gap-2">
               <code className="truncate font-mono text-xs text-[#111111]">
                 {menuUrl}
@@ -562,7 +570,7 @@ export function QrStudioTab({ venue }: QrStudioTabProps) {
                 </h4>
                 <div className="mt-3 rounded-xl bg-white p-2.5">
                   <QrCodeCanvas
-                    value={`${origin}/m/${venue.slug}?masa=${num}`}
+                    value={`${baseUrl}/${venue.slug}?masa=${num}`}
                     size={150}
                     fgColor={style.qrFg}
                     bgColor="#FFFFFF"

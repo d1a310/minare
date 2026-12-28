@@ -26,13 +26,16 @@ export const SEED_BUNDLES: VenueBundle[] = [
       table_count: 24,
       owner_pin: "1234",
       view_count: 486,
+      announcement_enabled: true,
+      announcement_text: "Her Cuma & Cumartesi 20:30'da canlı akustik · Şefin Katmeri sınırlı sayıda",
+      custom_domain: "",
       created_at: now,
     },
     categories: [
-      { id: "21111111-1111-4111-8111-111111111101", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "Odun Ateşinden", name_en: "From the Wood Fire", sort_order: 1 },
-      { id: "21111111-1111-4111-8111-111111111102", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "Soğuk Mezeler", name_en: "Artisan Mezze", sort_order: 2 },
-      { id: "21111111-1111-4111-8111-111111111103", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "Tatlılar", name_en: "Desserts", sort_order: 3 },
-      { id: "21111111-1111-4111-8111-111111111104", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "İmza İçecekler", name_en: "Signature Drinks", sort_order: 4 },
+      { id: "21111111-1111-4111-8111-111111111101", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "Odun Ateşinden", name_en: "From the Wood Fire", start_hour: 12, end_hour: 23, sort_order: 1 },
+      { id: "21111111-1111-4111-8111-111111111102", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "Soğuk Mezeler", name_en: "Artisan Mezze", start_hour: null, end_hour: null, sort_order: 2 },
+      { id: "21111111-1111-4111-8111-111111111103", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "Tatlılar", name_en: "Desserts", start_hour: null, end_hour: null, sort_order: 3 },
+      { id: "21111111-1111-4111-8111-111111111104", venue_id: "11111111-1111-4111-8111-111111111101", name_tr: "İmza İçecekler", name_en: "Signature Drinks", start_hour: 17, end_hour: 23, sort_order: 4 },
     ],
     items: [
       {
@@ -52,6 +55,7 @@ export const SEED_BUNDLES: VenueBundle[] = [
         tags: ["chef", "gluten_free"],
         allergens: [],
         pairing_item_id: "31111111-1111-4111-8111-111111111105",
+        view_count: 148,
         sort_order: 1,
       },
       {
@@ -71,6 +75,7 @@ export const SEED_BUNDLES: VenueBundle[] = [
         tags: ["popular", "spicy"],
         allergens: ["Gluten"],
         pairing_item_id: "31111111-1111-4111-8111-111111111104",
+        view_count: 119,
         sort_order: 2,
       },
       {
@@ -90,6 +95,7 @@ export const SEED_BUNDLES: VenueBundle[] = [
         tags: ["vegan", "gluten_free", "popular"],
         allergens: ["Susam", "Kuruyemiş"],
         pairing_item_id: "31111111-1111-4111-8111-111111111102",
+        view_count: 74,
         sort_order: 1,
       },
       {
@@ -109,6 +115,7 @@ export const SEED_BUNDLES: VenueBundle[] = [
         tags: ["chef", "popular"],
         allergens: ["Gluten", "Süt", "Kuruyemiş"],
         pairing_item_id: "31111111-1111-4111-8111-111111111105",
+        view_count: 162,
         sort_order: 1,
       },
       {
@@ -167,6 +174,9 @@ export const SEED_BUNDLES: VenueBundle[] = [
       table_count: 16,
       owner_pin: "1234",
       view_count: 612,
+      announcement_enabled: true,
+      announcement_text: "Sabah 12:00'ye kadar Kruvasan + Flat White eşleşmesi 295 ₺",
+      custom_domain: "",
       created_at: now,
     },
     categories: [
@@ -277,6 +287,9 @@ export const SEED_BUNDLES: VenueBundle[] = [
       table_count: 18,
       owner_pin: "1234",
       view_count: 342,
+      announcement_enabled: false,
+      announcement_text: "",
+      custom_domain: "",
       created_at: now,
     },
     categories: [

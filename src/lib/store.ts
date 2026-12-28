@@ -331,6 +331,25 @@ export async function updateVenueSettings(
       lastSupabaseError = null;
       return;
     }
+    // Graceful fallback if optional Pro columns aren't migrated yet
+    if (
+      error.message.includes("announcement_") ||
+      error.message.includes("custom_domain")
+    ) {
+      const safePatch = { ...patch };
+      delete safePatch.announcement_enabled;
+      delete safePatch.announcement_text;
+      delete safePatch.custom_domain;
+      const { error: retryErr } = await sb
+        .from("venues")
+        .update(safePatch)
+        .eq("id", venueId);
+      if (!retryErr) {
+        lastSupabaseError =
+          "Yeni Pro alanları (Duyuru / Özel Domain) için Supabase SQL güncellemesini çalıştırın.";
+        return;
+      }
+    }
     lastSupabaseError = error.message;
   }
   const local = readLocalStore();
@@ -341,16 +360,48 @@ export async function updateVenueSettings(
   }
 }
 
+export function getVenueBaseUrl(venue: Venue, fallbackOrigin: string): string {
+  const custom = (venue.custom_domain || "").trim().replace(/\/+$/, "");
+  if (!custom) return fallbackOrigin;
+  if (custom.startsWith("http://") || custom.startsWith("https://")) {
+    return custom;
+  }
+  return `https://${custom}`;
+}
+
+export function isCategoryActiveNow(cat: Category, hour?: number): boolean {
+  if (cat.start_hour === null || cat.start_hour === undefined) return true;
+  if (cat.end_hour === null || cat.end_hour === undefined) return true;
+  const h = hour ?? new Date().getHours();
+  if (cat.start_hour <= cat.end_hour) {
+    return h >= cat.start_hour && h <= cat.end_hour;
+  }
+  // Overnight wrap (e.g. 18:00 - 02:00)
+  return h >= cat.start_hour || h <= cat.end_hour;
+}
+
+export function formatCategoryHours(cat: Category): string | null {
+  if (cat.start_hour === null || cat.start_hour === undefined) return null;
+  if (cat.end_hour === null || cat.end_hour === undefined) return null;
+  return `${String(cat.start_hour).padStart(2, "0")}:00 – ${String(
+    cat.end_hour
+  ).padStart(2, "0")}:00`;
+}
+
 export async function addCategory(
   venueId: string,
   nameTr: string,
-  nameEn: string
+  nameEn: string,
+  startHour: number | null = null,
+  endHour: number | null = null
 ): Promise<Category> {
   const cat: Category = {
     id: safeUUID(),
     venue_id: venueId,
     name_tr: nameTr.trim(),
     name_en: nameEn.trim() || nameTr.trim(),
+    start_hour: startHour,
+    end_hour: endHour,
     sort_order: Math.floor(Date.now() / 1000) % 100000,
   };
   const sb = getSupabaseClient();
@@ -359,6 +410,17 @@ export async function addCategory(
     if (!error) {
       lastSupabaseError = null;
       return cat;
+    }
+    // Graceful fallback if DB hasn't added start_hour/end_hour columns yet
+    if (error.message.includes("start_hour") || error.message.includes("end_hour")) {
+      const { error: retryErr } = await sb.from("categories").insert({
+        id: cat.id,
+        venue_id: cat.venue_id,
+        name_tr: cat.name_tr,
+        name_en: cat.name_en,
+        sort_order: cat.sort_order,
+      });
+      if (!retryErr) return cat;
     }
     lastSupabaseError = error.message;
   }
@@ -375,18 +437,30 @@ export async function renameCategory(
   venueId: string,
   categoryId: string,
   nameTr: string,
-  nameEn: string
+  nameEn: string,
+  startHour?: number | null,
+  endHour?: number | null
 ): Promise<void> {
-  const patch = {
+  const patch: Partial<Category> = {
     name_tr: nameTr.trim(),
     name_en: nameEn.trim() || nameTr.trim(),
   };
+  if (startHour !== undefined) patch.start_hour = startHour;
+  if (endHour !== undefined) patch.end_hour = endHour;
+
   const sb = getSupabaseClient();
   if (sb) {
     const { error } = await sb.from("categories").update(patch).eq("id", categoryId);
     if (!error) {
       lastSupabaseError = null;
       return;
+    }
+    if (error.message.includes("start_hour") || error.message.includes("end_hour")) {
+      const { error: retryErr } = await sb
+        .from("categories")
+        .update({ name_tr: patch.name_tr, name_en: patch.name_en })
+        .eq("id", categoryId);
+      if (!retryErr) return;
     }
     lastSupabaseError = error.message;
   }
@@ -477,6 +551,28 @@ export async function trackVenueView(venueId: string, currentCount?: number): Pr
   if (target) {
     target.venue.view_count = (target.venue.view_count ?? 0) + 1;
     writeLocalStore(local, target.venue.slug);
+  }
+}
+
+export async function trackMenuItemView(
+  venueId: string,
+  itemId: string,
+  currentCount?: number
+): Promise<void> {
+  const next = (currentCount ?? 0) + 1;
+  const sb = getSupabaseClient();
+  if (sb) {
+    await sb.from("menu_items").update({ view_count: next }).eq("id", itemId);
+    return;
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  if (target) {
+    const found = target.items.find((i) => i.id === itemId);
+    if (found) {
+      found.view_count = next;
+      writeLocalStore(local, target.venue.slug);
+    }
   }
 }
 

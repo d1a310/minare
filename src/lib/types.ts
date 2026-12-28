@@ -29,6 +29,9 @@ export interface Venue {
   table_count: number;
   owner_pin: string;
   view_count?: number;
+  announcement_enabled?: boolean;
+  announcement_text?: string;
+  custom_domain?: string;
   created_at: string;
 }
 
@@ -37,6 +40,8 @@ export interface Category {
   venue_id: string;
   name_tr: string;
   name_en: string;
+  start_hour?: number | null;
+  end_hour?: number | null;
   sort_order: number;
 }
 
@@ -57,6 +62,7 @@ export interface MenuItem {
   tags: MenuTag[];
   allergens: string[];
   pairing_item_id?: string | null;
+  view_count?: number;
   sort_order: number;
 }
 

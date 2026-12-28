@@ -1,8 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Camera, Check, KeyRound, Loader2, Palette, Save } from "lucide-react";
-import { updateVenueSettings } from "@/lib/store";
+import {
+  Camera,
+  Check,
+  Globe,
+  KeyRound,
+  Loader2,
+  Megaphone,
+  Palette,
+  Save,
+} from "lucide-react";
+import { getVenueBaseUrl, updateVenueSettings } from "@/lib/store";
 import { uploadOptimizedImage } from "@/lib/image-upload";
 import { CURATED_ACCENT_SWATCHES, VENUE_THEMES } from "@/lib/themes";
 import type { Venue, VenueThemeId } from "@/lib/types";
@@ -13,11 +22,18 @@ interface ThemeSettingsTabProps {
   isClientPortal?: boolean;
 }
 
+const ANNOUNCEMENT_PRESETS = [
+  "Bu akşam 20:00'den itibaren canlı akustik müzik & şefin özel tadım tabağı ✨",
+  "Tatlı yanında seçeceğiniz tüm filtre kahvelerde %25 indirim ☕",
+  "Günün Şef Özel Tabağı: 12 saat ağır ateşte kuzu incik — sınırlı porsiyon 🔥",
+];
+
 export function ThemeSettingsTab({
   venue,
   onRefresh,
   isClientPortal = false,
 }: ThemeSettingsTabProps) {
+  const [origin, setOrigin] = useState("https://minare-blond.vercel.app");
   const [form, setForm] = useState({
     name: venue.name,
     subtitle: venue.subtitle,
@@ -32,11 +48,20 @@ export function ThemeSettingsTab({
     table_count: venue.table_count,
     accent_color: venue.accent_color || "",
     owner_pin: venue.owner_pin || "1234",
+    announcement_enabled: Boolean(venue.announcement_enabled),
+    announcement_text: venue.announcement_text || "",
+    custom_domain: venue.custom_domain || "",
   });
   const [saving, setSaving] = useState(false);
+  const [savingAnnouncement, setSavingAnnouncement] = useState(false);
+  const [announcementSaved, setAnnouncementSaved] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [heroMeta, setHeroMeta] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   useEffect(() => {
     setForm({
@@ -53,8 +78,42 @@ export function ThemeSettingsTab({
       table_count: venue.table_count,
       accent_color: venue.accent_color || "",
       owner_pin: venue.owner_pin || "1234",
+      announcement_enabled: Boolean(venue.announcement_enabled),
+      announcement_text: venue.announcement_text || "",
+      custom_domain: venue.custom_domain || "",
     });
   }, [venue]);
+
+  const handleToggleAnnouncement = async () => {
+    const next = !form.announcement_enabled;
+    const nextText =
+      form.announcement_text.trim() || ANNOUNCEMENT_PRESETS[0];
+    setForm((f) => ({
+      ...f,
+      announcement_enabled: next,
+      announcement_text: nextText,
+    }));
+    await updateVenueSettings(venue.id, {
+      announcement_enabled: next,
+      announcement_text: nextText,
+    });
+    await onRefresh();
+  };
+
+  const handleSaveAnnouncement = async () => {
+    setSavingAnnouncement(true);
+    try {
+      await updateVenueSettings(venue.id, {
+        announcement_enabled: form.announcement_enabled,
+        announcement_text: form.announcement_text.trim(),
+      });
+      setAnnouncementSaved(true);
+      setTimeout(() => setAnnouncementSaved(false), 2000);
+      await onRefresh();
+    } finally {
+      setSavingAnnouncement(false);
+    }
+  };
 
   const handleQuickTheme = async (themeId: VenueThemeId) => {
     setForm((f) => ({ ...f, theme: themeId, accent_color: "" }));
@@ -105,6 +164,9 @@ export function ThemeSettingsTab({
         table_count: Number(form.table_count) || 20,
         accent_color: form.accent_color.trim() || null,
         owner_pin: cleanPin,
+        announcement_enabled: form.announcement_enabled,
+        announcement_text: form.announcement_text.trim(),
+        custom_domain: form.custom_domain.trim(),
       });
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 2500);
@@ -330,6 +392,114 @@ export function ThemeSettingsTab({
         </div>
       </div>
 
+      {/* Daily Announcement / Special Offer Ribbon Control */}
+      <div className="card-luxury rounded-[26px] p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9E7B47]">
+              <Megaphone className="h-3.5 w-3.5" />
+              Günün Duyurusu &amp; Kampanya Şeridi
+            </p>
+            <h2 className="font-serif-editorial mt-1 text-2xl font-semibold">
+              Menü Üstü Canlı Duyuru Bandı
+            </h2>
+            <p className="mt-0.5 text-xs text-[#6E6D6A]">
+              Canlı müzik, günün tatlısı veya özel kampanyanızı tek dokunuşla
+              menünün tepesinde yayınlayın.
+            </p>
+          </div>
+
+          {/* Native iOS Green Toggle Switch */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.announcement_enabled}
+            onClick={handleToggleAnnouncement}
+            className="inline-flex items-center gap-2.5 rounded-full border border-black/[0.08] bg-[#F8F7F4] py-1.5 pl-2 pr-3.5 text-xs font-semibold transition active:scale-95"
+          >
+            <span
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${
+                form.announcement_enabled ? "bg-[#34C759]" : "bg-[#D1D1D6]"
+              }`}
+            >
+              <span
+                className={`h-5 w-5 rounded-full bg-white shadow-[0_2px_5px_rgba(0,0,0,0.22)] transition-transform duration-200 ${
+                  form.announcement_enabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </span>
+            <span
+              className={
+                form.announcement_enabled ? "text-[#111111]" : "text-[#8E8E93]"
+              }
+            >
+              {form.announcement_enabled ? "Yayında" : "Kapalı"}
+            </span>
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={form.announcement_text}
+              onChange={(e) =>
+                setForm({ ...form, announcement_text: e.target.value })
+              }
+              placeholder="Ör. Bu akşam 20:00'den itibaren canlı akustik müzik ✨"
+              className="flex-1 rounded-xl border border-black/12 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-[#111111]"
+            />
+            <button
+              type="button"
+              onClick={handleSaveAnnouncement}
+              disabled={savingAnnouncement}
+              className="btn-luxury-dark inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold"
+            >
+              {announcementSaved ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  Güncellendi
+                </>
+              ) : savingAnnouncement ? (
+                "Kaydediliyor..."
+              ) : (
+                "Metni Kaydet"
+              )}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {ANNOUNCEMENT_PRESETS.map((preset, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={async () => {
+                  setForm((f) => ({
+                    ...f,
+                    announcement_enabled: true,
+                    announcement_text: preset,
+                  }));
+                  await updateVenueSettings(venue.id, {
+                    announcement_enabled: true,
+                    announcement_text: preset,
+                  });
+                  setAnnouncementSaved(true);
+                  setTimeout(() => setAnnouncementSaved(false), 2000);
+                  await onRefresh();
+                }}
+                className="btn-luxury-soft rounded-full px-3 py-1 text-[11px] font-medium text-[#4A4640]"
+              >
+                {idx === 0
+                  ? "🎵 Canlı Müzik"
+                  : idx === 1
+                    ? "☕ Tatlı + Kahve Fırsatı"
+                    : "🔥 Şefin Günün Özel Tabağı"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Venue Information Form */}
       <form
         onSubmit={handleSave}
@@ -493,6 +663,48 @@ export function ThemeSettingsTab({
                 className="ml-auto w-36 rounded-xl border border-black/12 bg-white px-3 py-2 font-mono text-xs outline-none"
               />
             </div>
+          </div>
+
+          {/* Custom Domain & Short URL Studio */}
+          <div className="rounded-2xl border border-black/[0.08] bg-[#F8F7F4] p-4 sm:col-span-2">
+            <label className="flex items-center gap-1.5 font-semibold text-[#111111]">
+              <Globe className="h-3.5 w-3.5 text-[#9E7B47]" />
+              Özel Kısa Link &amp; Kendi Domaininiz (Opsiyonel)
+            </label>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#6E6D6A]">
+              Kendi alan adınızı (ör. <code className="font-mono">minare.tr</code>{" "}
+              veya <code className="font-mono">menu.sirabistro.com</code>)
+              yazdığınızda QR Stüdyosu ve WhatsApp teslimat mesajları otomatik
+              olarak bu özel adresi kullanır.
+            </p>
+            <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                type="text"
+                value={form.custom_domain}
+                onChange={(e) =>
+                  setForm({ ...form, custom_domain: e.target.value })
+                }
+                placeholder="https://minare.tr (boşsa mevcut adres kullanılır)"
+                className="flex-1 rounded-xl border border-black/12 bg-white px-3.5 py-2 font-mono text-xs outline-none focus:border-[#111111]"
+              />
+              <span className="shrink-0 rounded-xl border border-black/[0.08] bg-white px-3 py-2 font-mono text-[11px] text-[#6E6D6A]">
+                Önizleme:{" "}
+                <strong className="text-[#111111]">
+                  {getVenueBaseUrl(
+                    { ...venue, custom_domain: form.custom_domain },
+                    origin
+                  )}
+                  /{venue.slug}
+                </strong>
+              </span>
+            </div>
+            <p className="mt-2 text-[10px] text-[#6E6D6A]">
+              Vercel DNS Bağlantısı: Domain panelinizden{" "}
+              <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[#111111]">
+                CNAME → cname.vercel-dns.com
+              </code>{" "}
+              ekleyip Vercel → Settings → Domains altında onaylamanız yeterlidir.
+            </p>
           </div>
 
           <div className="rounded-2xl border border-[#B08448]/35 bg-white p-4 sm:col-span-2">

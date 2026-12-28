@@ -4,6 +4,7 @@ import React, { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  BarChart3,
   BellRing,
   Lock,
   Palette,
@@ -18,6 +19,7 @@ import { MenuManagerTab } from "@/components/panel/MenuManagerTab";
 import { BulkPriceTab } from "@/components/panel/BulkPriceTab";
 import { QrStudioTab } from "@/components/panel/QrStudioTab";
 import { ThemeSettingsTab } from "@/components/panel/ThemeSettingsTab";
+import { OwnerAnalyticsTab } from "@/components/panel/OwnerAnalyticsTab";
 import { VenueStatsStrip } from "@/components/panel/VenueStatsStrip";
 import {
   getLastSupabaseError,
@@ -27,7 +29,7 @@ import {
 import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
 import type { VenueBundle } from "@/lib/types";
 
-type OwnerTab = "calls" | "menu" | "bulk" | "qr" | "theme";
+type OwnerTab = "calls" | "menu" | "bulk" | "qr" | "theme" | "analytics";
 
 export default function ClientOwnerPortalPage({
   params,
@@ -189,7 +191,15 @@ export default function ClientOwnerPortalPage({
       shortLabel: "Ayarlar",
       icon: Palette,
     },
+    {
+      id: "analytics",
+      label: "Patron Raporu",
+      shortLabel: "Rapor",
+      icon: BarChart3,
+    },
   ];
+
+  const mobileTabs = tabs.filter((t) => t.id !== "analytics");
 
   const handleLock = () => {
     if (typeof window !== "undefined") {
@@ -310,7 +320,12 @@ export default function ClientOwnerPortalPage({
             <strong>Bağlantı Uyarısı:</strong> {dbError}
           </div>
         )}
-        <VenueStatsStrip bundle={bundle} />
+        <VenueStatsStrip
+          bundle={bundle}
+          analyticsActive={activeTab === "analytics"}
+          onOpenAnalytics={() => setActiveTab("analytics")}
+          onBackFromAnalytics={() => setActiveTab("calls")}
+        />
         {activeTab === "calls" && (
           <WaiterCallsTab
             venue={bundle.venue}
@@ -348,6 +363,8 @@ export default function ClientOwnerPortalPage({
             isClientPortal
           />
         )}
+
+        {activeTab === "analytics" && <OwnerAnalyticsTab bundle={bundle} />}
       </main>
 
       {/* Apple Liquid Glass Floating Mobile Dock */}
@@ -356,7 +373,7 @@ export default function ClientOwnerPortalPage({
           aria-label="Mobil Alt Menü"
           className="apple-liquid-dock pointer-events-auto mx-auto grid max-w-md grid-cols-5 rounded-[26px] p-1.5 text-[#A1A1AA]"
         >
-          {tabs.map((tab) => {
+          {mobileTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (

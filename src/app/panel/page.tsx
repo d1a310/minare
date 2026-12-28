@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
+  BarChart3,
   BellRing,
   Database,
   Palette,
@@ -20,6 +21,7 @@ import { MenuManagerTab } from "@/components/panel/MenuManagerTab";
 import { BulkPriceTab } from "@/components/panel/BulkPriceTab";
 import { QrStudioTab } from "@/components/panel/QrStudioTab";
 import { ThemeSettingsTab } from "@/components/panel/ThemeSettingsTab";
+import { OwnerAnalyticsTab } from "@/components/panel/OwnerAnalyticsTab";
 import { QuickVenueModal } from "@/components/panel/QuickVenueModal";
 import { ClientHandoffModal } from "@/components/panel/ClientHandoffModal";
 import { VenueStatsStrip } from "@/components/panel/VenueStatsStrip";
@@ -33,7 +35,7 @@ import {
 import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
 import type { Venue, VenueBundle } from "@/lib/types";
 
-type PanelTab = "calls" | "menu" | "bulk" | "qr" | "theme";
+type PanelTab = "calls" | "menu" | "bulk" | "qr" | "theme" | "analytics";
 
 function PanelInner() {
   const searchParams = useSearchParams();
@@ -45,7 +47,7 @@ function PanelInner() {
   const [selectedSlug, setSelectedSlug] = useState<string>(initialVenueSlug);
   const [bundle, setBundle] = useState<VenueBundle | null>(null);
   const [activeTab, setActiveTab] = useState<PanelTab>(
-    ["calls", "menu", "bulk", "qr", "theme"].includes(initialTab)
+    ["calls", "menu", "bulk", "qr", "theme", "analytics"].includes(initialTab)
       ? initialTab
       : "calls"
   );
@@ -159,7 +161,10 @@ function PanelInner() {
     { id: "bulk", label: "Toplu Zam", shortLabel: "Zam", icon: Percent },
     { id: "qr", label: "QR Stüdyo", shortLabel: "QR", icon: QrCode },
     { id: "theme", label: "Tema & Marka", shortLabel: "Tema", icon: Palette },
+    { id: "analytics", label: "Patron Raporu", shortLabel: "Rapor", icon: BarChart3 },
   ];
+
+  const mobileTabs = tabs.filter((t) => t.id !== "analytics");
 
   return (
     <div className="minare-grain min-h-dvh pb-28 text-[#111111] sm:pb-16">
@@ -329,7 +334,12 @@ function PanelInner() {
           </div>
         ) : (
           <>
-            <VenueStatsStrip bundle={bundle} />
+            <VenueStatsStrip
+              bundle={bundle}
+              analyticsActive={activeTab === "analytics"}
+              onOpenAnalytics={() => setActiveTab("analytics")}
+              onBackFromAnalytics={() => setActiveTab("calls")}
+            />
             {activeTab === "calls" && (
               <WaiterCallsTab
                 venue={bundle.venue}
@@ -366,6 +376,10 @@ function PanelInner() {
                 onRefresh={() => loadAll(bundle.venue.slug)}
               />
             )}
+
+            {activeTab === "analytics" && (
+              <OwnerAnalyticsTab bundle={bundle} />
+            )}
           </>
         )}
       </main>
@@ -376,7 +390,7 @@ function PanelInner() {
           aria-label="Mobil Panel Menüsü"
           className="apple-liquid-dock pointer-events-auto mx-auto grid max-w-md grid-cols-5 rounded-[26px] p-1.5 text-[#A1A1AA]"
         >
-          {tabs.map((tab) => {
+          {mobileTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (

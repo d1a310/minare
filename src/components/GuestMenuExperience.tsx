@@ -10,6 +10,7 @@ import {
   Globe,
   Leaf,
   MapPin,
+  Megaphone,
   Navigation,
   Phone,
   Search,
@@ -22,8 +23,12 @@ import {
 } from "lucide-react";
 import {
   createWaiterCall,
+  formatCategoryHours,
+  getVenueBaseUrl,
   getVenueBundleBySlug,
+  isCategoryActiveNow,
   subscribeVenueRealtime,
+  trackMenuItemView,
   trackVenueView,
 } from "@/lib/store";
 import {
@@ -77,6 +82,8 @@ export function GuestMenuExperience({
     return `Masa ${trimmed}`;
   });
   const trackedVenueIdRef = useRef<string | null>(null);
+  const viewedItemIdsRef = useRef<Set<string>>(new Set());
+  const [currentHour, setCurrentHour] = useState<number | null>(null);
   const [requestType, setRequestType] = useState<WaiterRequestType>("order");
   const [waiterNote, setWaiterNote] = useState("");
   const [callingWaiter, setCallingWaiter] = useState(false);
@@ -97,6 +104,10 @@ export function GuestMenuExperience({
   useEffect(() => {
     void loadBundle();
   }, [loadBundle]);
+
+  useEffect(() => {
+    setCurrentHour(new Date().getHours());
+  }, []);
 
   // Track view once per browser session (decoupled from realtime channel)
   useEffect(() => {
@@ -154,15 +165,44 @@ export function GuestMenuExperience({
     });
   }, [bundle, activeCategoryId, activeTag, searchQuery]);
 
+  const sortedCategories = useMemo(() => {
+    if (!bundle) return [];
+    const list = [...bundle.categories];
+    if (currentHour === null) {
+      return list.sort((a, b) => a.sort_order - b.sort_order);
+    }
+    return list.sort((a, b) => {
+      const activeA = isCategoryActiveNow(a, currentHour);
+      const activeB = isCategoryActiveNow(b, currentHour);
+      if (activeA !== activeB) return activeA ? -1 : 1;
+      return a.sort_order - b.sort_order;
+    });
+  }, [bundle, currentHour]);
+
   const groupedCategories = useMemo(() => {
     if (!bundle) return [];
-    return bundle.categories
+    return sortedCategories
       .map((cat) => ({
         category: cat,
         items: filteredItems.filter((it) => it.category_id === cat.id),
       }))
       .filter((group) => group.items.length > 0);
-  }, [bundle, filteredItems]);
+  }, [bundle, sortedCategories, filteredItems]);
+
+  const handleOpenDish = useCallback(
+    (item: MenuItem) => {
+      setSelectedItem(item);
+      if (
+        !embedded &&
+        bundle &&
+        !viewedItemIdsRef.current.has(item.id)
+      ) {
+        viewedItemIdsRef.current.add(item.id);
+        void trackMenuItemView(bundle.venue.id, item.id, item.view_count);
+      }
+    },
+    [bundle, embedded]
+  );
 
   const pairedItem = useMemo(() => {
     if (!selectedItem?.pairing_item_id || !bundle) return null;
@@ -182,7 +222,8 @@ export function GuestMenuExperience({
 
   const handleShareMenu = async () => {
     if (!bundle || typeof window === "undefined") return;
-    const shareUrl = `${window.location.origin}/m/${bundle.venue.slug}`;
+    const baseUrl = getVenueBaseUrl(bundle.venue, window.location.origin);
+    const shareUrl = `${baseUrl}/${bundle.venue.slug}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -680,6 +721,40 @@ export function GuestMenuExperience({
       )}
 
       {/* ================================================================
+          1.5 DAILY ANNOUNCEMENT / SPECIAL OFFER RIBBON
+         ================================================================ */}
+      {venue.announcement_enabled && venue.announcement_text?.trim() && (
+        <div className="mt-3 px-5">
+          <div
+            className={`flex items-start gap-2.5 px-3.5 py-2.5 text-xs leading-snug ${
+              layout === "swiss" ? "border-2" : "border"
+            }`}
+            style={{
+              borderRadius: layout === "swiss" ? "4px" : "18px",
+              backgroundColor:
+                layout === "swiss" ? theme.ink : theme.badgeBg,
+              borderColor:
+                layout === "swiss" ? theme.ink : `${theme.accent}44`,
+              color: layout === "swiss" ? "#FFFFFF" : theme.ink,
+            }}
+          >
+            <span
+              className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
+              style={{
+                backgroundColor: theme.accent,
+                color: theme.accentInk,
+              }}
+            >
+              <Megaphone className="h-3 w-3" />
+            </span>
+            <p className="font-medium leading-relaxed">
+              {venue.announcement_text}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
           2. SIGNATURE HIGHLIGHTS CAROUSEL (Tailored to Theme)
          ================================================================ */}
       {featuredItems.length > 0 &&
@@ -710,7 +785,7 @@ export function GuestMenuExperience({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedItem(item)}
+                  onClick={() => handleOpenDish(item)}
                   className={`group relative w-[78%] max-w-[286px] shrink-0 snap-start overflow-hidden text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                     layout === "swiss"
                       ? "border-2 shadow-none"
@@ -850,14 +925,19 @@ export function GuestMenuExperience({
           >
             {lang === "tr" ? "Tümü" : "All"}
           </button>
-          {bundle.categories.map((cat) => {
+          {sortedCategories.map((cat) => {
             const active = activeCategoryId === cat.id;
+            const hasHours = Boolean(formatCategoryHours(cat));
+            const isNow =
+              currentHour === null ? true : isCategoryActiveNow(cat, currentHour);
             return (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategoryId(cat.id)}
-                className="shrink-0 border px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95"
+                className={`inline-flex shrink-0 items-center gap-1.5 border px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 ${
+                  hasHours && !isNow && !active ? "opacity-60" : ""
+                }`}
                 style={{
                   borderRadius: theme.radiusPill,
                   backgroundColor: active ? theme.ink : theme.surface,
@@ -872,6 +952,12 @@ export function GuestMenuExperience({
                     : "0 1px 2px rgba(0,0,0,0.04)",
                 }}
               >
+                {hasHours && isNow && (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: active ? theme.accent : "#22C55E" }}
+                  />
+                )}
                 {lang === "tr" ? cat.name_tr : cat.name_en || cat.name_tr}
               </button>
             );
@@ -933,8 +1019,17 @@ export function GuestMenuExperience({
             </button>
           </div>
         ) : (
-          groupedCategories.map(({ category, items }) => (
-            <section key={category.id}>
+          groupedCategories.map(({ category, items }) => {
+            const hoursLabel = formatCategoryHours(category);
+            const activeWindow =
+              currentHour === null
+                ? true
+                : isCategoryActiveNow(category, currentHour);
+            return (
+            <section
+              key={category.id}
+              className={hoursLabel && !activeWindow ? "opacity-80" : ""}
+            >
               {/* Category Header — Tailored to Layout */}
               {layout === "michelin" || layout === "maison" || layout === "coastal" ? (
                 <div className="mb-4 text-center">
@@ -947,6 +1042,31 @@ export function GuestMenuExperience({
                       ? category.name_tr
                       : category.name_en || category.name_tr}
                   </h2>
+                  {hoursLabel && (
+                    <div className="mt-1.5 flex justify-center">
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: activeWindow
+                            ? theme.badgeBg
+                            : "transparent",
+                          border: `1px solid ${
+                            activeWindow ? `${theme.accent}44` : theme.border
+                          }`,
+                          color: activeWindow ? theme.accent : theme.inkMuted,
+                        }}
+                      >
+                        <Clock className="h-2.5 w-2.5" />
+                        {activeWindow
+                          ? lang === "tr"
+                            ? `Şu An Servis · ${hoursLabel}`
+                            : `Serving Now · ${hoursLabel}`
+                          : lang === "tr"
+                            ? `Servis Saati · ${hoursLabel}`
+                            : `Served ${hoursLabel}`}
+                      </span>
+                    </div>
+                  )}
                   <div className="mt-1.5 flex items-center justify-center gap-2">
                     <span
                       className="h-px w-8"
@@ -966,24 +1086,43 @@ export function GuestMenuExperience({
                 </div>
               ) : (
                 <div
-                  className={`mb-3.5 flex items-baseline justify-between pb-2 ${
+                  className={`mb-3.5 flex items-baseline justify-between gap-2 pb-2 ${
                     layout === "swiss" ? "border-b-2" : "border-b"
                   }`}
                   style={{
                     borderColor: layout === "swiss" ? theme.ink : theme.border,
                   }}
                 >
-                  <h2
-                    className={`${theme.displayFontClass} text-2xl font-semibold tracking-tight ${
-                      layout === "swiss" ? "font-extrabold uppercase" : ""
-                    }`}
-                  >
-                    {lang === "tr"
-                      ? category.name_tr
-                      : category.name_en || category.name_tr}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2
+                      className={`${theme.displayFontClass} text-2xl font-semibold tracking-tight ${
+                        layout === "swiss" ? "font-extrabold uppercase" : ""
+                      }`}
+                    >
+                      {lang === "tr"
+                        ? category.name_tr
+                        : category.name_en || category.name_tr}
+                    </h2>
+                    {hoursLabel && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: activeWindow
+                            ? theme.badgeBg
+                            : "transparent",
+                          border: `1px solid ${
+                            activeWindow ? `${theme.accent}44` : theme.border
+                          }`,
+                          color: activeWindow ? theme.accent : theme.inkMuted,
+                        }}
+                      >
+                        <Clock className="h-2.5 w-2.5" />
+                        {hoursLabel}
+                      </span>
+                    )}
+                  </div>
                   <span
-                    className="font-mono text-[11px] font-bold"
+                    className="shrink-0 font-mono text-[11px] font-bold"
                     style={{
                       color: layout === "swiss" ? theme.accent : theme.inkMuted,
                     }}
@@ -1002,7 +1141,7 @@ export function GuestMenuExperience({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setSelectedItem(item)}
+                        onClick={() => handleOpenDish(item)}
                         className={`group flex flex-col overflow-hidden border text-left shadow-[0_8px_24px_-14px_rgba(31,24,20,0.2)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                           soldOut ? "opacity-55" : ""
                         }`}
@@ -1083,7 +1222,7 @@ export function GuestMenuExperience({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setSelectedItem(item)}
+                        onClick={() => handleOpenDish(item)}
                         className={`group flex w-full items-center gap-3.5 py-3.5 text-left transition active:opacity-75 ${
                           soldOut ? "opacity-50" : ""
                         }`}
@@ -1165,7 +1304,7 @@ export function GuestMenuExperience({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setSelectedItem(item)}
+                        onClick={() => handleOpenDish(item)}
                         className={`group block w-full overflow-hidden border text-left shadow-[0_16px_38px_-18px_rgba(0,0,0,0.65)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
                           soldOut ? "opacity-55" : ""
                         }`}
@@ -1252,7 +1391,7 @@ export function GuestMenuExperience({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setSelectedItem(item)}
+                        onClick={() => handleOpenDish(item)}
                         className={`group flex w-full items-center gap-4 border p-3.5 text-left shadow-[0_10px_28px_-16px_rgba(163,72,94,0.22)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
                           soldOut ? "opacity-55" : ""
                         }`}
@@ -1325,7 +1464,7 @@ export function GuestMenuExperience({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setSelectedItem(item)}
+                        onClick={() => handleOpenDish(item)}
                         className={`group flex w-full items-stretch gap-3.5 text-left transition-all duration-200 active:scale-[0.985] ${
                           layout === "michelin"
                             ? "py-4 hover:opacity-95"
@@ -1431,7 +1570,8 @@ export function GuestMenuExperience({
                 </div>
               )}
             </section>
-          ))
+            );
+          })
         )}
       </main>
 
@@ -1725,7 +1865,7 @@ export function GuestMenuExperience({
                   </p>
                   <button
                     type="button"
-                    onClick={() => setSelectedItem(pairedItem)}
+                    onClick={() => handleOpenDish(pairedItem)}
                     className="flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition hover:opacity-90 active:scale-[0.98]"
                     style={{
                       borderColor: theme.border,

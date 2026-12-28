@@ -25,6 +25,9 @@ create table if not exists public.venues (
   table_count integer not null default 20 check (table_count > 0 and table_count <= 200),
   owner_pin text not null default '1234',
   view_count integer not null default 0,
+  announcement_enabled boolean not null default false,
+  announcement_text text not null default '',
+  custom_domain text not null default '',
   created_at timestamptz not null default now()
 );
 
@@ -34,6 +37,8 @@ create table if not exists public.categories (
   venue_id uuid not null references public.venues(id) on delete cascade,
   name_tr text not null,
   name_en text not null default '',
+  start_hour integer check (start_hour is null or (start_hour >= 0 and start_hour <= 23)),
+  end_hour integer check (end_hour is null or (end_hour >= 0 and end_hour <= 23)),
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
@@ -59,6 +64,7 @@ create table if not exists public.menu_items (
   tags text[] not null default '{}',
   allergens text[] not null default '{}',
   pairing_item_id uuid references public.menu_items(id) on delete set null,
+  view_count integer not null default 0,
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
