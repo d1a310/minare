@@ -3,7 +3,7 @@
 import React, { Suspense, use } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { GuestMenuExperience } from "@/components/GuestMenuExperience";
 import { VENUE_THEMES } from "@/lib/themes";
 import type { VenueThemeId } from "@/lib/types";
@@ -24,14 +24,14 @@ function VenueMenuInner({ slug }: { slug: string }) {
           className="inline-flex items-center gap-1.5 transition hover:text-[#F4EFE6]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          MİNARE Vitrin
+          MİNARE
         </Link>
         <Link
-          href={`/panel?venue=${encodeURIComponent(slug)}`}
+          href={`/yonetim/${encodeURIComponent(slug)}`}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[11px] font-medium text-[#F4EFE6] transition hover:border-[#C89B54]"
         >
-          <SlidersHorizontal className="h-3 w-3 text-[#C89B54]" />
-          Bu Menüyü Yönet
+          <Lock className="h-3 w-3 text-[#C89B54]" />
+          İşletme Girişi
         </Link>
       </div>
 
