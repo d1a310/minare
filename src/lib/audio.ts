@@ -1,6 +1,6 @@
-// Loud, crystal-clear 5-star brass hospitality service bell & gentle guest ping engine
-// Uses authentic cast-brass bell overtone ratios (1.0, 2.0, 2.76, 4.07) + DynamicsCompressor
-// so it rings loudly and clearly on phone/tablet speakers while sounding rich and classy.
+// Warm, loud, boutique-café hospitality chime & gentle guest ping engine
+// Tuned to warm mid-high harmonic intervals (587–1174 Hz) with soft felt-mallet attack
+// and clean DynamicsCompressor loudness boost — classy in a specialty café, impossible to miss.
 
 let sharedAudioCtx: AudioContext | null = null;
 let unlocked = false;
@@ -28,7 +28,7 @@ export function isAudioUnlocked(): boolean {
 
 /**
  * Must be invoked inside a synchronous user gesture (click / pointerdown / touchstart)
- * so iOS Safari and Android Chrome allow future async Realtime alarm loops.
+ * so iOS Safari and Android Chrome allow future async Realtime chimes.
  */
 export function unlockAudioContext(): void {
   const ctx = getAudioContext();
@@ -51,46 +51,46 @@ export function unlockAudioContext(): void {
 }
 
 /**
- * Strikes a single realistic, bright, loud brass hotel/service bell note
- * with metallic clapper attack and glistening harmonic tail.
+ * Plays a single warm, full-bodied acoustic café chime note (soft felt-mallet resonance).
+ * Zero harsh frequencies — pure musical warmth boosted for strong speaker projection.
  */
-function strikeBrassBell(
+function playWarmCafeNote(
   ctx: AudioContext,
   destination: AudioNode,
   startTime: number,
-  fundamentalHz: number,
-  decaySec: number
+  freqHz: number,
+  decaySec: number,
+  level = 0.9
 ): void {
-  // Authentic cast-brass bell partial ratios (rich, sparkling, never harsh)
-  const partials = [
-    { ratio: 1.0, amp: 0.95, dur: decaySec },
-    { ratio: 2.0, amp: 0.62, dur: decaySec * 0.68 },
-    { ratio: 2.756, amp: 0.36, dur: decaySec * 0.42 }, // Classic metallic bell shimmer
-    { ratio: 4.07, amp: 0.22, dur: Math.min(0.24, decaySec * 0.22) }, // Crisp brass clapper ping
+  // Warm body + gentle octave glow (no harsh metallic/inharmonic screech)
+  const layers = [
+    { mult: 0.5, amp: level * 0.34, dur: decaySec * 0.95 }, // Warm woody body
+    { mult: 1.0, amp: level * 0.95, dur: decaySec }, // Clear musical fundamental
+    { mult: 2.0, amp: level * 0.28, dur: decaySec * 0.52 }, // Soft airy sparkle
   ];
 
-  for (const p of partials) {
+  for (const l of layers) {
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(fundamentalHz * p.ratio, startTime);
+    osc.frequency.setValueAtTime(freqHz * l.mult, startTime);
 
     env.gain.setValueAtTime(0.0001, startTime);
-    // Crisp 4ms hammer strike attack
-    env.gain.linearRampToValueAtTime(p.amp, startTime + 0.004);
-    env.gain.exponentialRampToValueAtTime(0.0001, startTime + p.dur);
+    // Smooth 10ms felt-mallet rise — polite & rounded, never clicking or piercing
+    env.gain.linearRampToValueAtTime(l.amp, startTime + 0.01);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + l.dur);
 
     osc.connect(env);
     env.connect(destination);
 
     osc.start(startTime);
-    osc.stop(startTime + p.dur + 0.03);
+    osc.stop(startTime + l.dur + 0.04);
   }
 }
 
 /**
- * Plays a loud, unmistakable, classy 3-strike brass reception bell ("DİNG-DİNG-DİİİNG!")
- * boosted cleanly through a DynamicsCompressor for maximum phone & tablet audibility.
+ * Plays a classy, warm, full-volume 3-note boutique café reception chime
+ * (F#5 -> A5 -> D6 warm lounge cadence) boosted cleanly through a compressor.
  */
 export function playWaiterChime(force = false): void {
   if (typeof window === "undefined") return;
@@ -98,10 +98,10 @@ export function playWaiterChime(force = false): void {
   if (!force && nowMs - lastBurstAt < 1200) return;
   lastBurstAt = nowMs;
 
-  // Clear tactile vibration pattern on Android phones/tablets
+  // Pleasant rhythmic double-tap vibration on Android phones/tablets
   try {
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate([200, 80, 200, 80, 320]);
+      navigator.vibrate([160, 90, 220]);
     }
   } catch {
     // Ignore unsupported vibration
@@ -110,43 +110,49 @@ export function playWaiterChime(force = false): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
-  const scheduleBellPhrase = () => {
+  const scheduleCafeChime = () => {
     try {
       const now = ctx.currentTime + 0.015;
 
-      // DynamicsCompressor maximizes loud clarity on mobile speakers without harsh clipping
+      // Gentle low-pass filter keeps the tone silky-warm on even tinny phone speakers
+      const warmthFilter = ctx.createBiquadFilter();
+      warmthFilter.type = "lowpass";
+      warmthFilter.frequency.setValueAtTime(2600, now);
+      warmthFilter.Q.setValueAtTime(0.7, now);
+
+      // Clean DynamicsCompressor projects full, loud room-filling volume without harshness
       const compressor = ctx.createDynamicsCompressor();
       compressor.threshold.setValueAtTime(-16, now);
-      compressor.knee.setValueAtTime(10, now);
-      compressor.ratio.setValueAtTime(10, now);
-      compressor.attack.setValueAtTime(0.002, now);
-      compressor.release.setValueAtTime(0.14, now);
+      compressor.knee.setValueAtTime(14, now);
+      compressor.ratio.setValueAtTime(8, now);
+      compressor.attack.setValueAtTime(0.004, now);
+      compressor.release.setValueAtTime(0.18, now);
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(1.0, now);
 
+      warmthFilter.connect(compressor);
       compressor.connect(master);
       master.connect(ctx.destination);
 
-      // Radiant, loud D-major bright concierge bell cascade (D6 -> F#6 -> A6 -> sparkling D7)
-      strikeBrassBell(ctx, compressor, now + 0.0, 1174.66, 0.75); // D6
-      strikeBrassBell(ctx, compressor, now + 0.19, 1479.98, 0.75); // F#6
-      strikeBrassBell(ctx, compressor, now + 0.38, 1760.0, 1.35); // A6 sustained ring
-      strikeBrassBell(ctx, compressor, now + 0.62, 2349.32, 1.15); // D7 sparkling high bell
+      // Polite, recognizable, café-friendly warm ascending triad: D5 -> F#5 -> A5 (warm resonant ring)
+      playWarmCafeNote(ctx, warmthFilter, now + 0.0, 587.33, 0.78, 0.92); // D5
+      playWarmCafeNote(ctx, warmthFilter, now + 0.2, 739.99, 0.85, 0.95); // F#5
+      playWarmCafeNote(ctx, warmthFilter, now + 0.4, 880.0, 1.35, 1.0); // A5 warm sustained finish
     } catch {
       // Ignore audio scheduling errors
     }
   };
 
   if (ctx.state === "suspended") {
-    void ctx.resume().then(scheduleBellPhrase).catch(() => {});
+    void ctx.resume().then(scheduleCafeChime).catch(() => {});
   } else {
-    scheduleBellPhrase();
+    scheduleCafeChime();
   }
 }
 
 /**
- * Repeats the loud brass service bell every 2.8 seconds until stopWaiterAlarmLoop() is called
+ * Repeats the warm café chime every 3.5 seconds until stopWaiterAlarmLoop() is called
  * (i.e. until the waiter acknowledges, starts preparing, or completes all pending calls).
  */
 export function startWaiterAlarmLoop(): void {
@@ -157,7 +163,7 @@ export function startWaiterAlarmLoop(): void {
   alarmLoopTimer = window.setInterval(() => {
     if (!alarmActive) return;
     playWaiterChime(true);
-  }, 2800);
+  }, 3500);
 }
 
 export function stopWaiterAlarmLoop(): void {
