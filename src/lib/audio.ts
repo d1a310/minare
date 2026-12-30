@@ -1,5 +1,6 @@
-// High-volume, piercing commercial restaurant buzzer-alarm & gentle guest ping engine
-// Tuned to 2.4–3.4 kHz (peak human ear & phone speaker loudness sensitivity) with hard limiter.
+// Loud, crystal-clear 5-star brass hospitality service bell & gentle guest ping engine
+// Uses authentic cast-brass bell overtone ratios (1.0, 2.0, 2.76, 4.07) + DynamicsCompressor
+// so it rings loudly and clearly on phone/tablet speakers while sounding rich and classy.
 
 let sharedAudioCtx: AudioContext | null = null;
 let unlocked = false;
@@ -49,31 +50,58 @@ export function unlockAudioContext(): void {
   }
 }
 
-function createLoudnessCurve(): Float32Array<ArrayBuffer> {
-  const samples = 1024;
-  const curve = new Float32Array(new ArrayBuffer(samples * 4));
-  const drive = 3.2;
-  for (let i = 0; i < samples; i++) {
-    const x = (i * 2) / samples - 1;
-    curve[i] = Math.tanh(x * drive);
+/**
+ * Strikes a single realistic, bright, loud brass hotel/service bell note
+ * with metallic clapper attack and glistening harmonic tail.
+ */
+function strikeBrassBell(
+  ctx: AudioContext,
+  destination: AudioNode,
+  startTime: number,
+  fundamentalHz: number,
+  decaySec: number
+): void {
+  // Authentic cast-brass bell partial ratios (rich, sparkling, never harsh)
+  const partials = [
+    { ratio: 1.0, amp: 0.95, dur: decaySec },
+    { ratio: 2.0, amp: 0.62, dur: decaySec * 0.68 },
+    { ratio: 2.756, amp: 0.36, dur: decaySec * 0.42 }, // Classic metallic bell shimmer
+    { ratio: 4.07, amp: 0.22, dur: Math.min(0.24, decaySec * 0.22) }, // Crisp brass clapper ping
+  ];
+
+  for (const p of partials) {
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(fundamentalHz * p.ratio, startTime);
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    // Crisp 4ms hammer strike attack
+    env.gain.linearRampToValueAtTime(p.amp, startTime + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + p.dur);
+
+    osc.connect(env);
+    env.connect(destination);
+
+    osc.start(startTime);
+    osc.stop(startTime + p.dur + 0.03);
   }
-  return curve;
 }
 
 /**
- * Plays a piercing, impossible-to-ignore commercial kitchen buzzer/siren burst
- * maximized at 0 dBFS in the 2.4–3.4 kHz peak phone-speaker band.
+ * Plays a loud, unmistakable, classy 3-strike brass reception bell ("DİNG-DİNG-DİİİNG!")
+ * boosted cleanly through a DynamicsCompressor for maximum phone & tablet audibility.
  */
 export function playWaiterChime(force = false): void {
   if (typeof window === "undefined") return;
   const nowMs = Date.now();
-  if (!force && nowMs - lastBurstAt < 1100) return;
+  if (!force && nowMs - lastBurstAt < 1200) return;
   lastBurstAt = nowMs;
 
-  // Heavy urgent vibration burst on Android phones/tablets
+  // Clear tactile vibration pattern on Android phones/tablets
   try {
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate([300, 70, 300, 70, 420]);
+      navigator.vibrate([200, 80, 200, 80, 320]);
     }
   } catch {
     // Ignore unsupported vibration
@@ -82,100 +110,43 @@ export function playWaiterChime(force = false): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
-  const schedulePiercingAlarm = () => {
+  const scheduleBellPhrase = () => {
     try {
-      const now = ctx.currentTime + 0.01;
+      const now = ctx.currentTime + 0.015;
 
-      // Soft-clipping saturator + brickwall compressor pushes small mobile speakers to max loudness
-      const shaper = ctx.createWaveShaper();
-      shaper.curve = createLoudnessCurve();
-      shaper.oversample = "2x";
-
+      // DynamicsCompressor maximizes loud clarity on mobile speakers without harsh clipping
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-18, now);
-      compressor.knee.setValueAtTime(6, now);
-      compressor.ratio.setValueAtTime(16, now);
-      compressor.attack.setValueAtTime(0.001, now);
-      compressor.release.setValueAtTime(0.08, now);
+      compressor.threshold.setValueAtTime(-16, now);
+      compressor.knee.setValueAtTime(10, now);
+      compressor.ratio.setValueAtTime(10, now);
+      compressor.attack.setValueAtTime(0.002, now);
+      compressor.release.setValueAtTime(0.14, now);
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(1.0, now);
 
-      shaper.connect(compressor);
       compressor.connect(master);
       master.connect(ctx.destination);
 
-      // 4 urgent dissonant dual-tone alarm pulses (BEEP-BEEP-BEEP-SCREAM!)
-      const pulses = [
-        { f1: 2550, f2: 3120, sub: 1275, start: 0.0, dur: 0.19 },
-        { f1: 3350, f2: 2820, sub: 1675, start: 0.23, dur: 0.19 },
-        { f1: 2550, f2: 3120, sub: 1275, start: 0.46, dur: 0.19 },
-        { f1: 3420, f2: 2680, sub: 1710, start: 0.69, dur: 0.46, sweep: true },
-      ];
-
-      for (const p of pulses) {
-        const osc1 = ctx.createOscillator();
-        const osc2 = ctx.createOscillator();
-        const oscSub = ctx.createOscillator();
-        const env = ctx.createGain();
-        const mix2 = ctx.createGain();
-        const mixSub = ctx.createGain();
-
-        osc1.type = "square";
-        osc1.frequency.setValueAtTime(p.f1, now + p.start);
-
-        osc2.type = "sawtooth";
-        osc2.frequency.setValueAtTime(p.f2, now + p.start);
-        mix2.gain.setValueAtTime(0.72, now + p.start);
-
-        oscSub.type = "square";
-        oscSub.frequency.setValueAtTime(p.sub, now + p.start);
-        mixSub.gain.setValueAtTime(0.45, now + p.start);
-
-        // Urgent siren warble on the final held pulse
-        if (p.sweep) {
-          osc1.frequency.linearRampToValueAtTime(2480, now + p.start + 0.15);
-          osc1.frequency.linearRampToValueAtTime(3480, now + p.start + 0.30);
-          osc1.frequency.linearRampToValueAtTime(2600, now + p.start + 0.45);
-          osc2.frequency.linearRampToValueAtTime(3380, now + p.start + 0.22);
-          osc2.frequency.linearRampToValueAtTime(2520, now + p.start + 0.45);
-        }
-
-        // Instant sharp attack, full sustained hold, crisp release
-        env.gain.setValueAtTime(0.001, now + p.start);
-        env.gain.linearRampToValueAtTime(1.0, now + p.start + 0.008);
-        env.gain.setValueAtTime(1.0, now + p.start + p.dur - 0.02);
-        env.gain.linearRampToValueAtTime(0.001, now + p.start + p.dur);
-
-        osc1.connect(env);
-        osc2.connect(mix2);
-        mix2.connect(env);
-        oscSub.connect(mixSub);
-        mixSub.connect(env);
-        env.connect(shaper);
-
-        const stopAt = now + p.start + p.dur + 0.02;
-        osc1.start(now + p.start);
-        osc2.start(now + p.start);
-        oscSub.start(now + p.start);
-        osc1.stop(stopAt);
-        osc2.stop(stopAt);
-        oscSub.stop(stopAt);
-      }
+      // Radiant, loud D-major bright concierge bell cascade (D6 -> F#6 -> A6 -> sparkling D7)
+      strikeBrassBell(ctx, compressor, now + 0.0, 1174.66, 0.75); // D6
+      strikeBrassBell(ctx, compressor, now + 0.19, 1479.98, 0.75); // F#6
+      strikeBrassBell(ctx, compressor, now + 0.38, 1760.0, 1.35); // A6 sustained ring
+      strikeBrassBell(ctx, compressor, now + 0.62, 2349.32, 1.15); // D7 sparkling high bell
     } catch {
       // Ignore audio scheduling errors
     }
   };
 
   if (ctx.state === "suspended") {
-    void ctx.resume().then(schedulePiercingAlarm).catch(() => {});
+    void ctx.resume().then(scheduleBellPhrase).catch(() => {});
   } else {
-    schedulePiercingAlarm();
+    scheduleBellPhrase();
   }
 }
 
 /**
- * Repeats the piercing restaurant buzzer every 2.2 seconds until stopWaiterAlarmLoop() is called
+ * Repeats the loud brass service bell every 2.8 seconds until stopWaiterAlarmLoop() is called
  * (i.e. until the waiter acknowledges, starts preparing, or completes all pending calls).
  */
 export function startWaiterAlarmLoop(): void {
@@ -186,7 +157,7 @@ export function startWaiterAlarmLoop(): void {
   alarmLoopTimer = window.setInterval(() => {
     if (!alarmActive) return;
     playWaiterChime(true);
-  }, 2200);
+  }, 2800);
 }
 
 export function stopWaiterAlarmLoop(): void {
