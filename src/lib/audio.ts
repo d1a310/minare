@@ -110,3 +110,52 @@ export function playWaiterChime(): void {
     scheduleBell();
   }
 }
+
+/**
+ * Gentle, refined confirmation ping + soft haptic for the guest's phone
+ * when their waiter acknowledges, prepares, or completes their request.
+ */
+export function playGuestStatusPing(): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate([50, 45, 75]);
+    }
+  } catch {
+    // Ignore unsupported vibration
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const schedulePing = () => {
+    try {
+      const now = ctx.currentTime + 0.01;
+      const notes = [
+        { freq: 659.25, delay: 0 }, // E5
+        { freq: 987.77, delay: 0.11 }, // B5
+      ];
+      for (const n of notes) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n.freq, now + n.delay);
+        gain.gain.setValueAtTime(0.0001, now + n.delay);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + n.delay + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.delay);
+        osc.stop(now + n.delay + 0.48);
+      }
+    } catch {
+      // Ignore audio errors
+    }
+  };
+
+  if (ctx.state === "suspended") {
+    void ctx.resume().then(schedulePing).catch(() => {});
+  } else {
+    schedulePing();
+  }
+}

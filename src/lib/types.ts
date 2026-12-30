@@ -8,6 +8,7 @@ export type VenueThemeId =
   | "patisserie";
 export type MenuTag = "chef" | "popular" | "vegan" | "gluten_free" | "spicy" | "new";
 export type WaiterRequestType = "order" | "bill" | "water" | "general";
+export type WaiterCallStatus = "pending" | "acknowledged" | "preparing" | "resolved";
 export type MenuLang = "tr" | "en";
 
 export interface Venue {
@@ -72,7 +73,7 @@ export interface WaiterCall {
   table_label: string;
   request_type: WaiterRequestType;
   note: string;
-  status: "pending" | "resolved";
+  status: WaiterCallStatus;
   created_at: string;
   resolved_at?: string | null;
 }
@@ -104,9 +105,12 @@ export interface BulkPriceResult {
 
 export interface ParsedBulkCategory {
   name: string;
+  name_en?: string;
   items: {
     name: string;
+    name_en?: string;
     price: number;
     description: string;
+    description_en?: string;
   }[];
 }

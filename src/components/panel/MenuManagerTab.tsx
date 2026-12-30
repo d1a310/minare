@@ -6,13 +6,13 @@ import {
   ArrowUp,
   Camera,
   Check,
-  ClipboardPaste,
   Clock,
   Loader2,
   Pencil,
   Plus,
   Sparkles,
   Trash2,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import {
@@ -179,7 +179,7 @@ export function MenuManagerTab({
       description_tr: "",
       description_en: "",
       price: 250,
-      image_url: venue.hero_image,
+      image_url: "",
       is_available: true,
       is_featured: false,
       prep_minutes: 10,
@@ -231,7 +231,7 @@ export function MenuManagerTab({
           editingItem.description_tr?.trim() ||
           "",
         price: Number(editingItem.price) || 0,
-        image_url: editingItem.image_url?.trim() || venue.hero_image,
+        image_url: editingItem.image_url?.trim() || "",
         is_available: editingItem.is_available !== false,
         is_featured: Boolean(editingItem.is_featured),
         prep_minutes: Number(editingItem.prep_minutes) || 10,
@@ -271,8 +271,8 @@ export function MenuManagerTab({
             onClick={() => setBulkImportOpen(true)}
             className="btn-luxury-brass inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold"
           >
-            <ClipboardPaste className="h-3.5 w-3.5" />
-            Toplu Yapıştır
+            <Camera className="h-3.5 w-3.5" />
+            AI Menü Tara / Toplu Ekle
           </button>
           <button
             type="button"
@@ -548,13 +548,22 @@ export function MenuManagerTab({
                   </div>
                 )}
 
-                <img
-                  src={item.image_url || venue.hero_image}
-                  alt={item.name_tr}
-                  className={`h-16 w-16 shrink-0 rounded-xl object-cover ${
-                    !item.is_available ? "grayscale" : ""
-                  }`}
-                />
+                {item.image_url ? (
+                  <img
+                    src={item.image_url}
+                    alt={item.name_tr}
+                    className={`h-16 w-16 shrink-0 rounded-xl object-cover ${
+                      !item.is_available ? "grayscale" : ""
+                    }`}
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-[#141210]/15 bg-[#F8F7F4] text-[#9E7B47]">
+                    <UtensilsCrossed className="h-5 w-5 opacity-70" />
+                    <span className="mt-0.5 text-[9px] font-medium text-[#6E6D6A]">
+                      Metin
+                    </span>
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h3 className="truncate text-sm font-bold text-[#141210]">
@@ -718,13 +727,34 @@ export function MenuManagerTab({
               <div className="overflow-hidden rounded-2xl border border-[#141210]/12 bg-white">
                 <div className="relative h-40 w-full bg-[#EFE7D8]">
                   {editingItem.image_url ? (
-                    <img
-                      src={editingItem.image_url}
-                      alt="Önizleme"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : null}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                    <>
+                      <img
+                        src={editingItem.image_url}
+                        alt="Önizleme"
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingItem({ ...editingItem, image_url: "" })
+                        }
+                        className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md hover:bg-black/75"
+                      >
+                        Fotoğrafı Kaldır
+                      </button>
+                    </>
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center px-6 text-center text-[#6E6D6A]">
+                      <UtensilsCrossed className="h-7 w-7 text-[#9E7B47] opacity-70" />
+                      <p className="mt-2 text-xs font-semibold text-[#111111]">
+                        Fotoğraf Opsiyoneldir
+                      </p>
+                      <p className="mt-0.5 text-[11px]">
+                        Fotoğraf eklemezseniz ürün menüde zarif editoryal tipografiyle görünür.
+                      </p>
+                    </div>
+                  )}
                   <label className="absolute bottom-3 right-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-xs font-bold text-[#141210] shadow-lg transition hover:bg-white">
                     {uploadingImg ? (
                       <>

@@ -184,7 +184,7 @@ function PanelInner() {
   }
 
   const pendingCallsCount =
-    bundle?.waiterCalls.filter((c) => c.status === "pending").length || 0;
+    bundle?.waiterCalls.filter((c) => c.status !== "resolved").length || 0;
 
   const tabs: {
     id: PanelTab;

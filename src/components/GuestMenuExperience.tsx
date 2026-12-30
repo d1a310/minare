@@ -29,11 +29,13 @@ import {
   formatCategoryHours,
   getVenueBaseUrl,
   getVenueBundleBySlug,
+  getWaiterCallById,
   isCategoryActiveNow,
   subscribeVenueRealtime,
   trackMenuItemView,
   trackVenueView,
 } from "@/lib/store";
+import { playGuestStatusPing, unlockAudioContext } from "@/lib/audio";
 import {
   TAG_LABELS,
   VENUE_THEMES,
@@ -45,12 +47,14 @@ import type {
   MenuTag,
   VenueBundle,
   VenueThemeId,
+  WaiterCall,
   WaiterRequestType,
 } from "@/lib/types";
 import { ModalSheet } from "./ModalSheet";
 import { MinareLogo } from "./MinareLogo";
 import { ChefStoriesBar } from "./menu/ChefStoriesBar";
 import { ChefMatchmakerModal } from "./menu/ChefMatchmakerModal";
+import { LiveCallTrackerBanner } from "./menu/LiveCallTrackerBanner";
 import { ReviewShieldModal } from "./menu/ReviewShieldModal";
 import { TableTrayModal } from "./menu/TableTrayModal";
 
@@ -96,6 +100,8 @@ export function GuestMenuExperience({
   const [callingWaiter, setCallingWaiter] = useState(false);
   const [callSuccess, setCallSuccess] = useState<string | null>(null);
   const [callError, setCallError] = useState<string | null>(null);
+  const [activeCall, setActiveCall] = useState<WaiterCall | null>(null);
+  const lastActiveStatusRef = useRef<string | null>(null);
 
   // Wi-Fi popover, Share, Table Tray, Matchmaker & Review Shield state
   const [wifiOpen, setWifiOpen] = useState(false);
@@ -134,6 +140,83 @@ export function GuestMenuExperience({
     }
   }, [bundle?.venue.id, bundle?.venue.view_count, embedded]);
 
+  // Restore active waiter call tracker across page refresh (if still active)
+  useEffect(() => {
+    const venueId = bundle?.venue.id;
+    if (!venueId || embedded || typeof window === "undefined") return;
+    const savedCallId = window.sessionStorage.getItem(`minare_active_call_${venueId}`);
+    if (!savedCallId) return;
+    void getWaiterCallById(venueId, savedCallId).then((found) => {
+      if (!found || found.status === "resolved") {
+        window.sessionStorage.removeItem(`minare_active_call_${venueId}`);
+        return;
+      }
+      lastActiveStatusRef.current = found.status;
+      setActiveCall(found);
+    });
+  }, [bundle?.venue.id, embedded]);
+
+  // Live poll + Realtime sync for active guest call status (pending -> acknowledged -> preparing -> resolved)
+  useEffect(() => {
+    const venueId = bundle?.venue.id;
+    const callId = activeCall?.id;
+    if (!venueId || !callId || activeCall.status === "resolved") return;
+
+    let cancelled = false;
+    const syncCall = async () => {
+      const fresh = await getWaiterCallById(venueId, callId);
+      if (cancelled || !fresh) return;
+      if (
+        lastActiveStatusRef.current &&
+        fresh.status !== lastActiveStatusRef.current
+      ) {
+        playGuestStatusPing();
+      }
+      lastActiveStatusRef.current = fresh.status;
+      setActiveCall(fresh);
+      if (fresh.status === "resolved" && typeof window !== "undefined") {
+        window.sessionStorage.removeItem(`minare_active_call_${venueId}`);
+      }
+    };
+
+    const pollId = window.setInterval(() => {
+      void syncCall();
+    }, 3500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(pollId);
+    };
+  }, [bundle?.venue.id, activeCall?.id, activeCall?.status]);
+
+  // Sync activeCall immediately whenever bundle reloads via Realtime
+  useEffect(() => {
+    if (!activeCall || !bundle) return;
+    const updated = bundle.waiterCalls.find((c) => c.id === activeCall.id);
+    if (!updated || updated.status === activeCall.status) return;
+    if (
+      lastActiveStatusRef.current &&
+      updated.status !== lastActiveStatusRef.current
+    ) {
+      playGuestStatusPing();
+    }
+    lastActiveStatusRef.current = updated.status;
+    setActiveCall(updated);
+    if (updated.status === "resolved" && typeof window !== "undefined") {
+      window.sessionStorage.removeItem(`minare_active_call_${bundle.venue.id}`);
+    }
+  }, [bundle, activeCall]);
+
+  // Auto-hide resolved banner gracefully after 12 seconds
+  useEffect(() => {
+    if (activeCall?.status !== "resolved") return;
+    const t = window.setTimeout(() => {
+      setActiveCall(null);
+      lastActiveStatusRef.current = null;
+    }, 12000);
+    return () => window.clearTimeout(t);
+  }, [activeCall?.status]);
+
   // Stable Realtime subscription
   useEffect(() => {
     const venueId = bundle?.venue.id;
@@ -154,7 +237,9 @@ export function GuestMenuExperience({
 
   const featuredItems = useMemo(() => {
     if (!bundle) return [];
-    return bundle.items.filter((i) => i.is_featured && i.is_available);
+    return bundle.items.filter(
+      (i) => i.is_featured && i.is_available && Boolean(i.image_url?.trim())
+    );
   }, [bundle]);
 
   const filteredItems = useMemo(() => {
@@ -304,20 +389,29 @@ export function GuestMenuExperience({
   const handleSendWaiterCall = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bundle || callingWaiter) return;
+    unlockAudioContext();
     setCallingWaiter(true);
     setCallError(null);
     try {
-      await createWaiterCall({
+      const created = await createWaiterCall({
         venueId: bundle.venue.id,
         venueSlug: bundle.venue.slug,
         tableLabel,
         requestType,
         note: waiterNote,
       });
+      lastActiveStatusRef.current = created.status;
+      setActiveCall(created);
+      if (!embedded && typeof window !== "undefined") {
+        window.sessionStorage.setItem(
+          `minare_active_call_${bundle.venue.id}`,
+          created.id
+        );
+      }
       setCallSuccess(
         lang === "tr"
-          ? `${tableLabel} için talebiniz ekibimize iletildi. Birazdan masanızda olacağız.`
-          : `Request sent for ${tableLabel}. Our team will be right with you.`
+          ? `${tableLabel} için talebiniz ekibimize iletildi. Aşağıdaki canlı takip çubuğundan anlık durumu izleyebilirsiniz.`
+          : `Request sent for ${tableLabel}. Track live status in the bar below.`
       );
       setWaiterNote("");
     } catch (err) {
@@ -969,7 +1063,7 @@ export function GuestMenuExperience({
           3. STICKY SEARCH + APPLE GLASS CATEGORY SCROLLER + DIETARY FILTERS
          ================================================================ */}
       <div
-        className="sticky top-0 z-10 mt-3 border-y py-3 backdrop-blur-2xl backdrop-saturate-180"
+        className="sticky top-0 z-20 mt-3 border-y py-3 backdrop-blur-2xl backdrop-saturate-180"
         style={{
           backgroundColor: theme.isDark ? `${theme.bg}DD` : `${theme.bg}E6`,
           borderColor: layout === "swiss" ? theme.ink : theme.border,
@@ -1261,11 +1355,12 @@ export function GuestMenuExperience({
                 </div>
               )}
 
-              {/* LAYOUT A: MAGAZINE (2-Column Kinfolk Visual Grid) */}
+              {/* LAYOUT A: MAGAZINE (2-Column Kinfolk Visual Grid + Clean Typographic Cards when photo-less) */}
               {layout === "magazine" && (
                 <div className="grid grid-cols-2 gap-3">
                   {items.map((item) => {
                     const soldOut = !item.is_available;
+                    const hasPhoto = Boolean(item.image_url?.trim());
                     return (
                       <div key={item.id} className="relative">
                       {renderQuickAddBtn(item, "right-2 top-2")}
@@ -1281,33 +1376,41 @@ export function GuestMenuExperience({
                           borderRadius: theme.radiusCard,
                         }}
                       >
-                        <div className="relative aspect-[4/3] w-full overflow-hidden">
-                          <img
-                            src={item.image_url || venue.hero_image}
-                            alt={item.name_tr}
-                            loading="lazy"
-                            className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
-                              soldOut ? "grayscale" : ""
-                            }`}
-                          />
-                          <span
-                            className="tabular-price absolute bottom-2 right-2 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold shadow"
-                            style={{
-                              backgroundColor: soldOut
-                                ? "#71717A"
-                                : theme.accent,
-                              color: "#FFFFFF",
-                            }}
-                          >
-                            {soldOut
-                              ? lang === "tr"
-                                ? "Tükendi"
-                                : "Sold Out"
-                              : formatPrice(item.price)}
-                          </span>
-                        </div>
+                        {hasPhoto && (
+                          <div className="relative aspect-[4/3] w-full overflow-hidden">
+                            <img
+                              src={item.image_url}
+                              alt={item.name_tr}
+                              loading="lazy"
+                              className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                                soldOut ? "grayscale" : ""
+                              }`}
+                            />
+                            <span
+                              className="tabular-price absolute bottom-2 right-2 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold shadow"
+                              style={{
+                                backgroundColor: soldOut
+                                  ? "#71717A"
+                                  : theme.accent,
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              {soldOut
+                                ? lang === "tr"
+                                  ? "Tükendi"
+                                  : "Sold Out"
+                                : formatPrice(item.price)}
+                            </span>
+                          </div>
+                        )}
                         <div className="flex flex-1 flex-col justify-between p-3">
-                          <div>
+                          <div className={!hasPhoto ? "pr-7" : ""}>
+                            {!hasPhoto && (
+                              <span
+                                className="mb-1.5 block h-0.5 w-6 rounded-full"
+                                style={{ backgroundColor: theme.accent }}
+                              />
+                            )}
                             <h3 className="line-clamp-2 text-[13px] font-bold leading-snug">
                               {lang === "tr"
                                 ? item.name_tr
@@ -1322,13 +1425,32 @@ export function GuestMenuExperience({
                                 : item.description_en || item.description_tr}
                             </p>
                           </div>
-                          <span
-                            className="mt-2 inline-flex items-center gap-1 text-[10px]"
-                            style={{ color: theme.inkMuted }}
-                          >
-                            <Clock className="h-2.5 w-2.5" />
-                            {item.prep_minutes} dk
-                          </span>
+                          <div className="mt-2.5 flex items-center justify-between gap-1">
+                            <span
+                              className="inline-flex items-center gap-1 text-[10px]"
+                              style={{ color: theme.inkMuted }}
+                            >
+                              <Clock className="h-2.5 w-2.5" />
+                              {item.prep_minutes} dk
+                            </span>
+                            {!hasPhoto && (
+                              <span
+                                className="tabular-price rounded-full px-2 py-0.5 font-mono text-[11px] font-bold"
+                                style={{
+                                  backgroundColor: soldOut
+                                    ? "#71717A"
+                                    : theme.badgeBg,
+                                  color: soldOut ? "#FFFFFF" : theme.accent,
+                                }}
+                              >
+                                {soldOut
+                                  ? lang === "tr"
+                                    ? "Tükendi"
+                                    : "Sold Out"
+                                  : formatPrice(item.price)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </button>
                       </div>
@@ -1365,7 +1487,7 @@ export function GuestMenuExperience({
                         >
                           {String(idx + 1).padStart(2, "0")}
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className={`min-w-0 flex-1 ${!item.image_url ? "pr-10" : ""}`}>
                           <h3 className="font-grotesk-display text-[15px] font-extrabold uppercase leading-tight tracking-tight">
                             {lang === "tr"
                               ? item.name_tr
@@ -1472,7 +1594,7 @@ export function GuestMenuExperience({
                           </div>
                         )}
                         <div className="p-4">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className={`flex flex-wrap items-center gap-1.5 ${!item.image_url ? "pr-9" : ""}`}>
                             {item.tags.slice(0, 2).map((tag) => (
                               <span
                                 key={tag}
@@ -1493,11 +1615,28 @@ export function GuestMenuExperience({
                               {item.prep_minutes} dk
                             </span>
                           </div>
-                          <h3 className={`${theme.displayFontClass} mt-2 text-xl font-semibold`}>
-                            {lang === "tr"
-                              ? item.name_tr
-                              : item.name_en || item.name_tr}
-                          </h3>
+                          <div className="mt-2 flex items-baseline justify-between gap-3">
+                            <h3 className={`${theme.displayFontClass} text-xl font-semibold`}>
+                              {lang === "tr"
+                                ? item.name_tr
+                                : item.name_en || item.name_tr}
+                            </h3>
+                            {!item.image_url && (
+                              <span
+                                className="tabular-price shrink-0 rounded-full px-3 py-0.5 font-mono text-xs font-bold"
+                                style={{
+                                  backgroundColor: theme.accent,
+                                  color: theme.accentInk,
+                                }}
+                              >
+                                {soldOut
+                                  ? lang === "tr"
+                                    ? "Tükendi"
+                                    : "Sold Out"
+                                  : formatPrice(item.price)}
+                              </span>
+                            )}
+                          </div>
                           <p
                             className="mt-1 line-clamp-2 text-xs leading-relaxed"
                             style={{ color: theme.inkMuted }}
@@ -1618,7 +1757,7 @@ export function GuestMenuExperience({
                               }
                         }
                       >
-                        <div className="flex min-w-0 flex-1 flex-col justify-between">
+                        <div className={`flex min-w-0 flex-1 flex-col justify-between ${!item.image_url ? "pr-10" : ""}`}>
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {soldOut && (
@@ -1872,12 +2011,34 @@ export function GuestMenuExperience({
       </footer>
 
       {/* ================================================================
+          5.8 LIVE WAITER / ORDER STATUS TRACKER (APPLE LIVE ACTIVITY BAR)
+         ================================================================ */}
+      {activeCall && (
+        <LiveCallTrackerBanner
+          call={activeCall}
+          theme={theme}
+          lang={lang}
+          embedded={embedded}
+          onDismiss={() => {
+            if (bundle && typeof window !== "undefined") {
+              window.sessionStorage.removeItem(
+                `minare_active_call_${bundle.venue.id}`
+              );
+            }
+            setActiveCall(null);
+            lastActiveStatusRef.current = null;
+          }}
+          onOpenReview={() => setReviewOpen(true)}
+        />
+      )}
+
+      {/* ================================================================
           6. FLOATING APPLE LIQUID-GLASS CONCIERGE & TABLE TRAY DOCK
          ================================================================ */}
       <div
         className={`${
           embedded ? "sticky bottom-4" : "fixed bottom-5"
-        } inset-x-0 z-20 mx-auto flex max-w-[460px] items-center justify-center gap-2 px-4 pointer-events-none`}
+        } inset-x-0 z-30 mx-auto flex max-w-[460px] items-center justify-center gap-2 px-4 pointer-events-none`}
       >
         {traySummary.count > 0 && (
           <button
@@ -1982,33 +2143,60 @@ export function GuestMenuExperience({
               borderColor: theme.border,
             }}
           >
-            <div className="relative h-64 w-full sm:h-68">
-              <div className="pointer-events-none absolute left-1/2 top-2.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-white/55 sm:hidden" />
-              <img
-                src={selectedItem.image_url || venue.hero_image}
-                alt={selectedItem.name_tr}
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25" />
-              <button
-                type="button"
-                onClick={() => setSelectedItem(null)}
-                autoFocus
-                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:bg-black/75 active:scale-92"
-                aria-label="Kapat"
+            {selectedItem.image_url ? (
+              <div className="relative h-64 w-full sm:h-68">
+                <div className="pointer-events-none absolute left-1/2 top-2.5 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-white/55 sm:hidden" />
+                <img
+                  src={selectedItem.image_url}
+                  alt={selectedItem.name_tr}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25" />
+                <button
+                  type="button"
+                  onClick={() => setSelectedItem(null)}
+                  autoFocus
+                  className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:bg-black/75 active:scale-92"
+                  aria-label="Kapat"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+                <span
+                  className="tabular-price absolute bottom-4 right-4 rounded-full px-3.5 py-1.5 font-mono text-sm font-bold shadow-lg"
+                  style={{
+                    backgroundColor: theme.accent,
+                    color: theme.accentInk,
+                  }}
+                >
+                  {formatPrice(selectedItem.price)}
+                </span>
+              </div>
+            ) : (
+              <div
+                className="flex items-center justify-between border-b px-5 pb-4 pt-5 sm:px-6"
+                style={{ borderColor: theme.border }}
               >
-                <X className="h-4 w-4" />
-              </button>
-              <span
-                className="tabular-price absolute bottom-4 right-4 rounded-full px-3.5 py-1.5 font-mono text-sm font-bold shadow-lg"
-                style={{
-                  backgroundColor: theme.accent,
-                  color: theme.accentInk,
-                }}
-              >
-                {formatPrice(selectedItem.price)}
-              </span>
-            </div>
+                <span
+                  className="tabular-price rounded-full px-3.5 py-1.5 font-mono text-sm font-bold shadow-sm"
+                  style={{
+                    backgroundColor: theme.accent,
+                    color: theme.accentInk,
+                  }}
+                >
+                  {formatPrice(selectedItem.price)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedItem(null)}
+                  autoFocus
+                  className="flex h-9 w-9 items-center justify-center rounded-full border transition active:scale-92"
+                  style={{ borderColor: theme.border }}
+                  aria-label="Kapat"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
 
             <div className="max-h-[52dvh] overflow-y-auto p-5 sm:p-6">
               <div className="flex flex-wrap gap-1.5">

@@ -31,9 +31,11 @@ export function ChefStoriesBar({
   embedded = false,
 }: ChefStoriesBarProps) {
   const storyItems = useMemo(() => {
-    const available = items.filter((i) => i.is_available);
-    const featured = available.filter((i) => i.is_featured);
-    const pool = featured.length >= 2 ? featured : available;
+    const withPhoto = items.filter(
+      (i) => i.is_available && Boolean(i.image_url?.trim())
+    );
+    const featured = withPhoto.filter((i) => i.is_featured);
+    const pool = featured.length >= 2 ? featured : withPhoto;
     return pool.slice(0, 8);
   }, [items]);
 

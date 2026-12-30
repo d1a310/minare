@@ -5,14 +5,16 @@ import {
   BellRing,
   Check,
   Clock,
+  Flame,
+  Footprints,
   Sparkles,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { createWaiterCall, resolveWaiterCall } from "@/lib/store";
+import { createWaiterCall, updateWaiterCallStatus } from "@/lib/store";
 import { WAITER_REQUEST_LABELS } from "@/lib/themes";
 import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
-import type { Venue, WaiterCall } from "@/lib/types";
+import type { Venue, WaiterCall, WaiterCallStatus } from "@/lib/types";
 
 interface WaiterCallsTabProps {
   venue: Venue;
@@ -43,8 +45,10 @@ export function WaiterCallsTab({
   onRefresh,
 }: WaiterCallsTabProps) {
   const [nowTs, setNowTs] = useState(() => Date.now());
-  const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const [optimisticResolvedIds, setOptimisticResolvedIds] = useState<string[]>([]);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [optimisticStatuses, setOptimisticStatuses] = useState<
+    Record<string, WaiterCallStatus>
+  >({});
   const [sendingTest, setSendingTest] = useState(false);
 
   useEffect(() => {
@@ -52,42 +56,51 @@ export function WaiterCallsTab({
     return () => clearInterval(id);
   }, []);
 
-  // Clear optimistic markers once backend confirms resolved
+  // Clear optimistic markers once backend confirms matching status
   useEffect(() => {
-    setOptimisticResolvedIds((prev) =>
-      prev.filter((id) =>
-        calls.some((c) => c.id === id && c.status === "pending")
-      )
-    );
+    setOptimisticStatuses((prev) => {
+      const next: Record<string, WaiterCallStatus> = {};
+      for (const [id, status] of Object.entries(prev)) {
+        const live = calls.find((c) => c.id === id);
+        if (live && live.status !== status) {
+          next[id] = status;
+        }
+      }
+      return next;
+    });
   }, [calls]);
 
-  const effectiveCalls = calls.map((c) =>
-    optimisticResolvedIds.includes(c.id)
-      ? { ...c, status: "resolved" as const, resolved_at: new Date().toISOString() }
-      : c
-  );
+  const effectiveCalls = calls.map((c) => {
+    const opt = optimisticStatuses[c.id];
+    if (!opt) return c;
+    return {
+      ...c,
+      status: opt,
+      resolved_at: opt === "resolved" ? new Date().toISOString() : c.resolved_at,
+    };
+  });
 
-  const pending = effectiveCalls.filter((c) => c.status === "pending");
+  const activeCalls = effectiveCalls.filter((c) => c.status !== "resolved");
   const resolved = effectiveCalls
     .filter((c) => c.status === "resolved")
     .slice(0, 8);
 
-  const handleResolve = async (callId: string) => {
+  const handleStatusChange = async (
+    callId: string,
+    nextStatus: WaiterCallStatus
+  ) => {
     unlockAudioContext();
-    setResolvingId(callId);
-    setOptimisticResolvedIds((prev) =>
-      prev.includes(callId) ? prev : [...prev, callId]
-    );
+    setUpdatingId(callId);
+    setOptimisticStatuses((prev) => ({ ...prev, [callId]: nextStatus }));
     try {
-      await resolveWaiterCall(venue.id, callId);
+      await updateWaiterCallStatus(venue.id, callId, nextStatus);
       await onRefresh();
     } finally {
-      setResolvingId(null);
+      setUpdatingId(null);
     }
   };
 
   const handleTestCall = async () => {
-    // Unlock & ring synchronously inside user tap so iOS Safari / Android Chrome always plays audio
     unlockAudioContext();
     if (soundEnabled) playWaiterChime();
 
@@ -103,7 +116,12 @@ export function WaiterCallsTab({
         venueSlug: venue.slug,
         tableLabel: `Masa ${randomTable}`,
         requestType: pick,
-        note: pick === "bill" ? "Kredi kartı ile ödeme" : "",
+        note:
+          pick === "order"
+            ? "Seçimlerimiz: 1× İmza Tabak, 1× İçecek"
+            : pick === "bill"
+              ? "Kredi kartı ile ödeme"
+              : "",
       });
       await onRefresh();
     } finally {
@@ -130,15 +148,15 @@ export function WaiterCallsTab({
       <div className="card-luxury flex flex-col justify-between gap-4 rounded-[26px] p-5 sm:flex-row sm:items-center sm:p-6">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9D7035]">
-            Canlı Masa Servisi
+            Canlı Masa Servisi · Anlık Misafir Bildirimi
           </p>
           <h2 className="font-serif-editorial mt-1 text-2xl font-semibold sm:text-3xl">
-            Aktif Garson Çağrıları ({pending.length})
+            Aktif Garson Çağrıları ({activeCalls.length})
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#686056]">
-            Misafir QR menüden &ldquo;Garson Çağır&rdquo; butonuna bastığında
-            anında buraya düşer. Telefonda zil sesini aktif etmek için bir kez
-            &ldquo;Sesi Test Et&rdquo;e dokunun.
+            &ldquo;Geliyorum&rdquo; veya &ldquo;Hazırlanıyor&rdquo; tuşuna
+            bastığınızda misafirin telefonundaki canlı durum çubuğu saniyesinde
+            güncellenir.
           </p>
         </div>
 
@@ -181,8 +199,8 @@ export function WaiterCallsTab({
         </div>
       </div>
 
-      {/* Pending Queue */}
-      {pending.length === 0 ? (
+      {/* Active Queue (pending + acknowledged + preparing) */}
+      {activeCalls.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-[#141210]/20 bg-[#FBF9F4] p-10 text-center">
           <BellRing className="mx-auto h-7 w-7 text-[#9D7035] opacity-70" />
           <h3 className="font-serif-editorial mt-3 text-2xl font-semibold">
@@ -195,14 +213,25 @@ export function WaiterCallsTab({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {pending.map((call) => {
+          {activeCalls.map((call) => {
             const meta =
               WAITER_REQUEST_LABELS[call.request_type] ||
               WAITER_REQUEST_LABELS.general;
+            const isOrderLike =
+              call.request_type === "order" ||
+              call.note.toLowerCase().includes("seçim");
+            const isUpdating = updatingId === call.id;
+
             return (
               <div
                 key={call.id}
-                className="card-luxury relative overflow-hidden rounded-[26px] p-5 ring-1 ring-[#9E7B47]/45"
+                className={`card-luxury relative overflow-hidden rounded-[26px] p-5 ${
+                  call.status === "pending"
+                    ? "ring-1 ring-[#9E7B47]/55"
+                    : call.status === "preparing"
+                      ? "ring-1 ring-orange-500/45"
+                      : "ring-1 ring-emerald-500/45"
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -210,43 +239,84 @@ export function WaiterCallsTab({
                       {call.table_label.replace(/masa\s*/i, "M")}
                     </span>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-base font-bold text-[#141210]">
                           {call.table_label}
                         </h3>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
-                          <span className="h-1.5 w-1.5 animate-ping rounded-full bg-amber-600" />
-                          Bekliyor
-                        </span>
+                        {call.status === "pending" && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                            <span className="h-1.5 w-1.5 animate-ping rounded-full bg-amber-600" />
+                            Bekliyor
+                          </span>
+                        )}
+                        {call.status === "acknowledged" && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/14 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                            <Footprints className="h-2.5 w-2.5" />
+                            Garson Yolda
+                          </span>
+                        )}
+                        {call.status === "preparing" && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/16 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-800">
+                            <Flame className="h-2.5 w-2.5" />
+                            Hazırlanıyor
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-sm font-semibold text-[#9D7035]">
                         {meta.tr}
                       </p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#686056]">
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[#686056]">
                     <Clock className="h-3 w-3" />
                     {formatAgo(call.created_at, nowTs)}
                   </span>
                 </div>
 
                 {call.note && (
-                  <p className="mt-3 rounded-xl bg-[#F5F1E8] px-3 py-2 text-xs text-[#141210]">
+                  <p className="mt-3 rounded-xl bg-[#F5F1E8] px-3 py-2 text-xs leading-relaxed text-[#141210]">
                     Not: <strong>{call.note}</strong>
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => handleResolve(call.id)}
-                  disabled={resolvingId === call.id}
-                  className="btn-luxury-dark mt-4 flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-bold"
-                >
-                  <Check className="h-4 w-4 text-[#D7AD6A]" />
-                  {resolvingId === call.id
-                    ? "Tamamlanıyor..."
-                    : "İlgilenildi · Tamamla"}
-                </button>
+                {/* Live Guest-Notifying Stage Actions */}
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {call.status !== "acknowledged" && (
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => handleStatusChange(call.id, "acknowledged")}
+                      className="btn-luxury-brass inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold disabled:opacity-50"
+                    >
+                      <Footprints className="h-3.5 w-3.5" />
+                      {call.status === "preparing"
+                        ? "Masanıza Geliyor"
+                        : "Gördüm · Geliyorum"}
+                    </button>
+                  )}
+
+                  {isOrderLike && call.status !== "preparing" && (
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => handleStatusChange(call.id, "preparing")}
+                      className="btn-luxury-soft inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold text-orange-800 disabled:opacity-50"
+                    >
+                      <Flame className="h-3.5 w-3.5 text-orange-600" />
+                      Hazırlanıyor
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => handleStatusChange(call.id, "resolved")}
+                    className="btn-luxury-dark inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold disabled:opacity-50"
+                  >
+                    <Check className="h-3.5 w-3.5 text-[#D7AD6A]" />
+                    {isUpdating ? "..." : "Tamamlandı"}
+                  </button>
+                </div>
               </div>
             );
           })}

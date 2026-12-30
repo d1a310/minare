@@ -83,7 +83,7 @@ create table if not exists public.waiter_calls (
   request_type text not null default 'general'
     check (request_type in ('order', 'bill', 'water', 'general')),
   note text not null default '',
-  status text not null default 'pending' check (status in ('pending', 'resolved')),
+  status text not null default 'pending' check (status in ('pending', 'acknowledged', 'preparing', 'resolved')),
   created_at timestamptz not null default now(),
   resolved_at timestamptz
 );

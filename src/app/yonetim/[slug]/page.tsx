@@ -150,7 +150,7 @@ export default function ClientOwnerPortalPage({
   }
 
   const pendingCallsCount = bundle.waiterCalls.filter(
-    (c) => c.status === "pending"
+    (c) => c.status !== "resolved"
   ).length;
 
   const tabs: {

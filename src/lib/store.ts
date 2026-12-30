@@ -17,6 +17,7 @@ import type {
   VenueConcept,
   VenueThemeId,
   WaiterCall,
+  WaiterCallStatus,
   WaiterRequestType,
 } from "./types";
 
@@ -791,16 +792,22 @@ export async function createWaiterCall(input: {
   return call;
 }
 
-export async function resolveWaiterCall(
+export async function updateWaiterCallStatus(
   venueId: string,
-  callId: string
+  callId: string,
+  nextStatus: WaiterCallStatus
 ): Promise<void> {
-  const resolvedAt = new Date().toISOString();
+  const resolvedAt = nextStatus === "resolved" ? new Date().toISOString() : null;
+  const patch =
+    nextStatus === "resolved"
+      ? { status: nextStatus, resolved_at: resolvedAt }
+      : { status: nextStatus };
+
   const sb = getSupabaseClient();
   if (sb) {
     const { data, error } = await sb
       .from("waiter_calls")
-      .update({ status: "resolved", resolved_at: resolvedAt })
+      .update(patch)
       .eq("id", callId)
       .select("id");
     if (!error && data && data.length > 0) {
@@ -808,21 +815,56 @@ export async function resolveWaiterCall(
       return;
     }
     if (error) {
-      lastSupabaseError = error.message;
-      console.error("[MİNARE] Waiter call update failed:", error.message);
+      if (error.message.includes("waiter_calls_status_check")) {
+        lastSupabaseError =
+          "Canlı 'Geliyorum / Hazırlanıyor' aşamaları için Supabase SQL güncellemesini çalıştırın.";
+      } else {
+        lastSupabaseError = error.message;
+      }
+      console.error("[MİNARE] Waiter call status update failed:", error.message);
     }
   }
-  // Always keep local store in sync if Supabase failed or in demo mode
+
+  // Keep local store synchronized for demo mode or before SQL check migration
   const local = readLocalStore();
   const target = local.bundles.find((b) => b.venue.id === venueId);
   if (target) {
     const call = target.waiterCalls.find((c) => c.id === callId);
     if (call) {
-      call.status = "resolved";
-      call.resolved_at = resolvedAt;
+      call.status = nextStatus;
+      if (nextStatus === "resolved") {
+        call.resolved_at = resolvedAt;
+      }
       writeLocalStore(local, target.venue.slug, "update");
     }
   }
+}
+
+export async function resolveWaiterCall(
+  venueId: string,
+  callId: string
+): Promise<void> {
+  await updateWaiterCallStatus(venueId, callId, "resolved");
+}
+
+export async function getWaiterCallById(
+  venueId: string,
+  callId: string
+): Promise<WaiterCall | null> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("waiter_calls")
+      .select("*")
+      .eq("id", callId)
+      .maybeSingle();
+    if (!error && data) {
+      return data as WaiterCall;
+    }
+  }
+  const local = readLocalStore();
+  const target = local.bundles.find((b) => b.venue.id === venueId);
+  return target?.waiterCalls.find((c) => c.id === callId) || null;
 }
 
 export async function createGuestFeedback(input: {
@@ -998,7 +1040,7 @@ export async function bulkImportMenu(
         id: catId,
         venue_id: venue.id,
         name_tr: group.name.trim(),
-        name_en: group.name.trim(),
+        name_en: (group.name_en || group.name).trim(),
         start_hour: null,
         end_hour: null,
         sort_order: catOrder++,
@@ -1012,11 +1054,11 @@ export async function bulkImportMenu(
         venue_id: venue.id,
         category_id: catId!,
         name_tr: it.name,
-        name_en: it.name,
+        name_en: it.name_en || it.name,
         description_tr: it.description,
-        description_en: it.description,
+        description_en: it.description_en || it.description,
         price: it.price,
-        image_url: venue.hero_image,
+        image_url: "",
         is_available: true,
         is_featured: false,
         prep_minutes: 10,

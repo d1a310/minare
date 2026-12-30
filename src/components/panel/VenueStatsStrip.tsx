@@ -29,7 +29,7 @@ export function VenueStatsStrip({
   const availableItems = bundle.items.filter((i) => i.is_available).length;
   const soldOutItems = totalItems - availableItems;
   const pendingCalls = bundle.waiterCalls.filter(
-    (c) => c.status === "pending"
+    (c) => c.status !== "resolved"
   ).length;
   const views = bundle.venue.view_count ?? 0;
 
