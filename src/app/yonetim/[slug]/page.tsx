@@ -11,6 +11,7 @@ import {
   Percent,
   QrCode,
   UtensilsCrossed,
+  VolumeX,
 } from "lucide-react";
 import { MinareLogo } from "@/components/MinareLogo";
 import { PinLockGate } from "@/components/panel/PinLockGate";
@@ -26,7 +27,12 @@ import {
   getVenueBundleBySlug,
   subscribeVenueRealtime,
 } from "@/lib/store";
-import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
+import {
+  playWaiterChime,
+  startWaiterAlarmLoop,
+  stopWaiterAlarmLoop,
+  unlockAudioContext,
+} from "@/lib/audio";
 import type { VenueBundle } from "@/lib/types";
 
 type OwnerTab = "calls" | "menu" | "bulk" | "qr" | "theme" | "analytics";
@@ -36,7 +42,8 @@ export default function ClientOwnerPortalPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = use(params);
+  const { slug: rawSlug } = use(params);
+  const slug = decodeURIComponent(rawSlug).trim().toLowerCase();
   const [bundle, setBundle] = useState<VenueBundle | null>(null);
   const [loading, setLoading] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
@@ -89,9 +96,18 @@ export default function ClientOwnerPortalPage({
   }, [loadVenue, sessionKey]);
 
   useEffect(() => {
-    const unlock = () => unlockAudioContext();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    window.addEventListener("touchstart", unlock, { once: true });
+    const unlock = () => {
+      unlockAudioContext();
+      if (
+        soundEnabledRef.current &&
+        knownPendingIdsRef.current &&
+        knownPendingIdsRef.current.size > 0
+      ) {
+        startWaiterAlarmLoop();
+      }
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("touchstart", unlock);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("touchstart", unlock);
@@ -111,6 +127,41 @@ export default function ClientOwnerPortalPage({
       window.clearInterval(pollId);
     };
   }, [bundle?.venue.id, unlocked, loadVenue]);
+
+  const unansweredPendingCalls =
+    bundle?.waiterCalls.filter((c) => c.status === "pending") || [];
+  const unansweredCount = unansweredPendingCalls.length;
+  const unansweredTablesKey = unansweredPendingCalls
+    .slice(0, 2)
+    .map((c) => c.table_label)
+    .join(", ");
+
+  // Continuous loud alarm + flashing browser tab title until every pending call is answered
+  useEffect(() => {
+    if (!unlocked || !soundEnabled || unansweredCount === 0) {
+      stopWaiterAlarmLoop();
+      if (typeof document !== "undefined") {
+        document.title = bundle?.venue.name
+          ? `${bundle.venue.name} · MİNARE Panel`
+          : "MİNARE — İşletme Paneli";
+      }
+      return;
+    }
+
+    startWaiterAlarmLoop();
+    let toggle = false;
+    const titleId = window.setInterval(() => {
+      toggle = !toggle;
+      document.title = toggle
+        ? `🔔 (${unansweredCount}) ${unansweredTablesKey} ÇAĞIRIYOR!`
+        : `⚠️ GARSON BEKLENİYOR (${unansweredCount}) — MİNARE`;
+    }, 1100);
+
+    return () => {
+      window.clearInterval(titleId);
+      stopWaiterAlarmLoop();
+    };
+  }, [unlocked, soundEnabled, unansweredCount, unansweredTablesKey, bundle?.venue.name]);
 
   if (loading) {
     return (
@@ -202,6 +253,7 @@ export default function ClientOwnerPortalPage({
   const mobileTabs = tabs.filter((t) => t.id !== "analytics");
 
   const handleLock = () => {
+    stopWaiterAlarmLoop();
     if (typeof window !== "undefined") {
       window.sessionStorage.removeItem(sessionKey);
     }
@@ -233,7 +285,8 @@ export default function ClientOwnerPortalPage({
             <Link
               href={`/m/${bundle.venue.slug}?masa=01`}
               target="_blank"
-              className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+              rel="noopener noreferrer"
+              className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold sm:px-4"
             >
               <span className="hidden sm:inline">Menümüzü Gör</span>
               <span className="sm:hidden">Menü</span>
@@ -252,64 +305,97 @@ export default function ClientOwnerPortalPage({
           </div>
         </div>
 
-        {/* Desktop / Tablet Apple Segmented Control */}
+        {/* Desktop / Tablet Apple Segmented Control (smooth scroll on narrow tablets) */}
         <div className="mx-auto hidden max-w-5xl px-6 pb-3.5 sm:block">
-          <nav
-            aria-label="İşletme Sekmeleri"
-            className="apple-segmented-track inline-flex items-center gap-1 rounded-full p-1"
-          >
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 ${
-                    active
-                      ? "apple-segmented-active"
-                      : "text-[#6E6D6A] hover:text-[#111111]"
-                  }`}
-                >
-                  <Icon
-                    className={`h-3.5 w-3.5 ${
-                      active ? "text-[#9E7B47]" : "text-[#8A8985]"
+          <div className="no-scrollbar overflow-x-auto">
+            <nav
+              aria-label="İşletme Sekmeleri"
+              className="apple-segmented-track inline-flex items-center gap-1 rounded-full p-1"
+            >
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 lg:gap-2 lg:px-4 ${
+                      active
+                        ? "apple-segmented-active"
+                        : "text-[#6E6D6A] hover:text-[#111111]"
                     }`}
-                  />
-                  {tab.label}
-                  {tab.badge ? (
-                    <span className="rounded-full bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                      {tab.badge}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </nav>
+                  >
+                    <Icon
+                      className={`h-3.5 w-3.5 ${
+                        active ? "text-[#9E7B47]" : "text-[#8A8985]"
+                      }`}
+                    />
+                    {tab.label}
+                    {tab.badge ? (
+                      <span className="rounded-full bg-[#111111] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {tab.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
         </div>
       </header>
 
-      {/* Pending Waiter Call Sticky Alert Strip when on another tab */}
-      {pendingCallsCount > 0 && activeTab !== "calls" && (
+      {/* Urgent Continuous Alarm Strip — Visible on ALL Tabs While Any Pending Call Awaits */}
+      {unansweredCount > 0 && (
         <div className="no-print mx-auto max-w-5xl px-4 pt-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() => setActiveTab("calls")}
-            className="flex w-full items-center justify-between rounded-2xl bg-[#141210] px-4 py-3 text-left text-xs font-semibold text-[#F5F1E8] shadow-lg"
-          >
-            <span className="flex items-center gap-2.5">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#C89B54] opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#C89B54]" />
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-rose-500/40 bg-gradient-to-r from-[#220B0E] via-[#1B1210] to-[#141210] px-4 py-3 text-xs text-white shadow-xl">
+            <button
+              type="button"
+              onClick={() => setActiveTab("calls")}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            >
+              <span className="relative flex h-3 w-3 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-85" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-rose-500" />
               </span>
-              <span>
-                {pendingCallsCount} bekleyen garson çağrısı var — görüntülemek
-                için dokunun
+              <span className="truncate font-semibold">
+                {unansweredPendingCalls
+                  .slice(0, 3)
+                  .map((c) => c.table_label)
+                  .join(", ")}{" "}
+                çağırıyor!{" "}
+                <span className="font-normal text-white/75">
+                  {soundEnabled
+                    ? "Yanıt verilene kadar alarm çalar."
+                    : "Ses kapalı."}
+                </span>
               </span>
-            </span>
-            <ArrowUpRight className="h-4 w-4 text-[#C89B54]" />
-          </button>
+            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {activeTab !== "calls" && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("calls")}
+                  className="rounded-full bg-[#CFA566] px-3 py-1.5 text-[11px] font-bold text-[#111111]"
+                >
+                  Çağrıyı Aç →
+                </button>
+              )}
+              {soundEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopWaiterAlarmLoop();
+                    setSoundEnabled(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  <VolumeX className="h-3 w-3" />
+                  Sustur
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

@@ -112,7 +112,7 @@ function defaultFinishForTheme(theme: Venue["theme"]): CardFinish {
 }
 
 export function QrStudioTab({ venue }: QrStudioTabProps) {
-  const [origin, setOrigin] = useState("https://minare.app");
+  const [origin, setOrigin] = useState("https://minare-blond.vercel.app");
   const [selectedTable, setSelectedTable] = useState<string>("01");
   const [finish, setFinish] = useState<CardFinish>(
     defaultFinishForTheme(venue.theme)

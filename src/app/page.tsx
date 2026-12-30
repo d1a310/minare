@@ -26,7 +26,7 @@ export default function HomePage() {
   const [previewTheme, setPreviewTheme] = useState<VenueThemeId | undefined>(
     undefined
   );
-  const [origin, setOrigin] = useState<string>("https://minare.app");
+  const [origin, setOrigin] = useState<string>("https://minare-blond.vercel.app");
   const [backendMode, setBackendMode] = useState<"supabase" | "demo">("demo");
 
   useEffect(() => {
@@ -64,29 +64,29 @@ export default function HomePage() {
             <MinareLogo />
           </Link>
 
-          <nav className="hidden items-center gap-8 text-xs font-medium tracking-wide text-[#5C544B] md:flex">
-            <a href="#konseptler" className="transition hover:text-[#141210]">
+          <nav className="hidden items-center gap-8 text-xs font-medium tracking-wide text-[#5C544B] lg:flex">
+            <a href="#konseptler" className="whitespace-nowrap transition hover:text-[#141210]">
               Canlı Konseptler
             </a>
-            <a href="#ozellikler" className="transition hover:text-[#141210]">
+            <a href="#ozellikler" className="whitespace-nowrap transition hover:text-[#141210]">
               İşletme Avantajları
             </a>
-            <Link href="/panel" className="transition hover:text-[#141210]">
+            <Link href="/panel" className="whitespace-nowrap transition hover:text-[#141210]">
               İşletme Paneli
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <Link
               href="/panel?new=1"
-              className="btn-luxury-soft hidden items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold sm:inline-flex"
+              className="btn-luxury-soft hidden items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold sm:inline-flex"
             >
               <Plus className="h-3.5 w-3.5 text-[#9D7035]" />
               30 sn&apos;de Mekan Kur
             </Link>
             <Link
               href="/panel"
-              className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4.5 py-2 text-xs font-semibold"
+              className="btn-luxury-dark inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4.5 py-2 text-xs font-semibold"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#D7AD6A]" />
               İşletme Paneli
@@ -167,6 +167,14 @@ export default function HomePage() {
                 {(Object.keys(VENUE_THEMES) as VenueThemeId[]).map((tid) => {
                   const t = VENUE_THEMES[tid];
                   const isSelected = activeThemeId === tid;
+                  const shortStyle: Record<VenueThemeId, string> = {
+                    atelier: "Michelin",
+                    roastery: "Dergi",
+                    bistro: "Poster",
+                    aegean: "Sahil",
+                    botanical: "Sera",
+                    patisserie: "Pastane",
+                  };
                   return (
                     <button
                       key={tid}
@@ -181,7 +189,7 @@ export default function HomePage() {
                         style={{ backgroundColor: t.accent }}
                       />
                       <span>{t.nameTr.split("·")[0].trim()}</span>
-                      <span className="opacity-60">· {t.layoutBadgeTr.split(" ")[0]}</span>
+                      <span className="opacity-60">· {shortStyle[tid]}</span>
                     </button>
                   );
                 })}

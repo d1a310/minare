@@ -7,7 +7,8 @@ export default async function ShortVenueRedirectPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = decodeURIComponent(rawSlug || "").trim().toLowerCase();
   // Ignore asset / metadata filenames like favicon.ico or robots.txt
   if (!slug || slug.includes(".")) {
     notFound();

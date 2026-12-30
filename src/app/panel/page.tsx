@@ -15,6 +15,7 @@ import {
   QrCode,
   Send,
   UtensilsCrossed,
+  VolumeX,
 } from "lucide-react";
 import { MinareLogo } from "@/components/MinareLogo";
 import { AdminLockGate } from "@/components/panel/AdminLockGate";
@@ -35,7 +36,12 @@ import {
   listVenues,
   subscribeVenueRealtime,
 } from "@/lib/store";
-import { playWaiterChime, unlockAudioContext } from "@/lib/audio";
+import {
+  playWaiterChime,
+  startWaiterAlarmLoop,
+  stopWaiterAlarmLoop,
+  unlockAudioContext,
+} from "@/lib/audio";
 import type { Venue, VenueBundle } from "@/lib/types";
 
 type PanelTab = "calls" | "menu" | "bulk" | "qr" | "theme" | "analytics";
@@ -70,9 +76,18 @@ function PanelInner() {
   }, [soundEnabled]);
 
   useEffect(() => {
-    const unlock = () => unlockAudioContext();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    window.addEventListener("touchstart", unlock, { once: true });
+    const unlock = () => {
+      unlockAudioContext();
+      if (
+        soundEnabledRef.current &&
+        knownPendingIdsRef.current &&
+        knownPendingIdsRef.current.size > 0
+      ) {
+        startWaiterAlarmLoop();
+      }
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("touchstart", unlock);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("touchstart", unlock);
@@ -159,7 +174,44 @@ function PanelInner() {
     };
   }, [adminUnlocked, bundle?.venue.id, bundle?.venue.slug, loadAll]);
 
+  const unansweredPendingCalls =
+    bundle?.waiterCalls.filter((c) => c.status === "pending") || [];
+  const unansweredCount = unansweredPendingCalls.length;
+  const unansweredTablesKey = unansweredPendingCalls
+    .slice(0, 2)
+    .map((c) => c.table_label)
+    .join(", ");
+  const activeCallsCount =
+    bundle?.waiterCalls.filter((c) => c.status !== "resolved").length || 0;
+
+  // Continuous loud alarm + flashing tab title until EVERY pending call is acknowledged/resolved
+  useEffect(() => {
+    if (!adminUnlocked || !soundEnabled || unansweredCount === 0) {
+      stopWaiterAlarmLoop();
+      if (typeof document !== "undefined") {
+        document.title = "MİNARE — Premium QR Menü & Canlı Masa Deneyimi";
+      }
+      return;
+    }
+
+    startWaiterAlarmLoop();
+    let toggle = false;
+    const titleId = window.setInterval(() => {
+      toggle = !toggle;
+      document.title = toggle
+        ? `🔔 (${unansweredCount}) ${unansweredTablesKey} ÇAĞIRIYOR! — MİNARE`
+        : `⚠️ GARSON BEKLENİYOR (${unansweredCount}) — MİNARE`;
+    }, 1100);
+
+    return () => {
+      window.clearInterval(titleId);
+      stopWaiterAlarmLoop();
+      document.title = "MİNARE — Premium QR Menü & Canlı Masa Deneyimi";
+    };
+  }, [adminUnlocked, soundEnabled, unansweredCount, unansweredTablesKey]);
+
   const handleLockAdmin = async () => {
+    stopWaiterAlarmLoop();
     await fetch("/api/admin-auth", { method: "DELETE" }).catch(() => {});
     setAdminUnlocked(false);
     setBundle(null);
@@ -183,9 +235,6 @@ function PanelInner() {
     );
   }
 
-  const pendingCallsCount =
-    bundle?.waiterCalls.filter((c) => c.status !== "resolved").length || 0;
-
   const tabs: {
     id: PanelTab;
     label: string;
@@ -198,7 +247,7 @@ function PanelInner() {
       label: "Garson Çağrıları",
       shortLabel: "Çağrılar",
       icon: BellRing,
-      badge: pendingCallsCount,
+      badge: activeCallsCount,
     },
     {
       id: "menu",
@@ -220,9 +269,14 @@ function PanelInner() {
       <header className="no-print sticky top-0 z-30 border-b border-black/[0.06] bg-[#F4F2EE]/82 backdrop-blur-2xl backdrop-saturate-180">
         <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 sm:py-3.5">
           <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3">
-              <Link href="/" aria-label="MİNARE Ana Sayfa">
-                <MinareLogo />
+            <div className="flex min-w-0 items-center gap-3">
+              <Link href="/" aria-label="MİNARE Ana Sayfa" className="shrink-0">
+                <span className="min-[390px]:hidden">
+                  <MinareLogo compact />
+                </span>
+                <span className="hidden min-[390px]:inline-flex">
+                  <MinareLogo />
+                </span>
               </Link>
               <span className="hidden h-5 w-px bg-[#141210]/15 lg:block" />
               <span className="hidden items-center gap-1.5 rounded-full border border-[#141210]/10 bg-white/80 px-3 py-1 text-[11px] font-medium text-[#686056] shadow-xs lg:inline-flex">
@@ -234,13 +288,13 @@ function PanelInner() {
               </span>
             </div>
 
-            {/* Desktop inline switcher + actions */}
-            <div className="hidden items-center gap-2 sm:flex">
+            {/* Desktop inline switcher + actions (lg+ so 768px tablets never cramp) */}
+            <div className="hidden items-center gap-2 lg:flex">
               <select
                 aria-label="Aktif işletme seç"
                 value={selectedSlug}
                 onChange={(e) => setSelectedSlug(e.target.value)}
-                className="btn-luxury-soft max-w-[220px] cursor-pointer truncate rounded-full px-4 py-2 text-xs font-bold outline-none"
+                className="btn-luxury-soft max-w-[210px] cursor-pointer truncate rounded-full px-4 py-2 text-xs font-bold outline-none"
               >
                 {venues.map((v) => (
                   <option key={v.id} value={v.slug}>
@@ -252,7 +306,7 @@ function PanelInner() {
               <button
                 type="button"
                 onClick={() => setQuickCreateOpen(true)}
-                className="btn-luxury-brass inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
+                className="btn-luxury-brass inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Yeni Mekan
@@ -263,7 +317,7 @@ function PanelInner() {
                   <button
                     type="button"
                     onClick={() => setHandoffOpen(true)}
-                    className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
+                    className="btn-luxury-soft inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
                   >
                     <Send className="h-3.5 w-3.5 text-[#9D7035]" />
                     Teslim Et
@@ -272,7 +326,8 @@ function PanelInner() {
                   <Link
                     href={`/m/${bundle.venue.slug}?masa=07`}
                     target="_blank"
-                    className="btn-luxury-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                    rel="noopener noreferrer"
+                    className="btn-luxury-dark inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
                   >
                     Canlı Menü
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#D7AD6A]" />
@@ -284,31 +339,32 @@ function PanelInner() {
                 type="button"
                 onClick={handleLockAdmin}
                 title="Yönetici Panelini Kilitle"
-                className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#5C544B]"
+                className="btn-luxury-soft inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-[#5C544B]"
               >
                 <Lock className="h-3.5 w-3.5" />
                 Kilitle
               </button>
             </div>
 
-            {/* Mobile right actions (Row 1 — never wraps awkwardly) */}
-            <div className="flex items-center gap-1.5 sm:hidden">
+            {/* Mobile & Tablet right actions (Row 1 — spacious at 360px, 390px, and 768px) */}
+            <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
               {bundle && (
                 <>
                   <button
                     type="button"
                     onClick={() => setHandoffOpen(true)}
-                    className="btn-luxury-soft inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold"
+                    className="btn-luxury-soft inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold sm:px-3.5 sm:py-2 sm:text-xs"
                   >
                     <Send className="h-3 w-3 text-[#9D7035]" />
-                    Teslim Et
+                    <span>Teslim Et</span>
                   </button>
                   <Link
                     href={`/m/${bundle.venue.slug}?masa=07`}
                     target="_blank"
-                    className="btn-luxury-dark inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold"
+                    rel="noopener noreferrer"
+                    className="btn-luxury-dark inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold sm:px-3.5 sm:py-2 sm:text-xs"
                   >
-                    Menü
+                    <span>Menü</span>
                     <ArrowUpRight className="h-3 w-3 text-[#D7AD6A]" />
                   </Link>
                 </>
@@ -317,15 +373,15 @@ function PanelInner() {
                 type="button"
                 onClick={handleLockAdmin}
                 aria-label="Paneli Kilitle"
-                className="btn-luxury-soft flex h-8 w-8 items-center justify-center rounded-full text-[#5C544B]"
+                className="btn-luxury-soft flex h-8 w-8 items-center justify-center rounded-full text-[#5C544B] sm:h-9 sm:w-9"
               >
                 <Lock className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Mobile Row 2: Unified Venue Selector + Burnished Brass "+ Yeni" */}
-          <div className="mt-2.5 flex items-center gap-2 sm:hidden">
+          {/* Mobile & Tablet Row 2: Unified Venue Selector + Burnished Brass "+ Yeni" */}
+          <div className="mt-2.5 flex items-center gap-2 lg:hidden">
             <select
               aria-label="Aktif işletme seç"
               value={selectedSlug}
@@ -349,12 +405,13 @@ function PanelInner() {
           </div>
         </div>
 
-        {/* Desktop Apple Segmented Control Navigation */}
+        {/* Desktop & Tablet Apple Segmented Control Navigation (smooth scroll on narrow tablets) */}
         <div className="mx-auto hidden max-w-6xl px-6 pb-3.5 sm:block">
-          <nav
-            aria-label="Panel Sekmeleri"
-            className="apple-segmented-track inline-flex items-center gap-1 rounded-full p-1"
-          >
+          <div className="no-scrollbar overflow-x-auto">
+            <nav
+              aria-label="Panel Sekmeleri"
+              className="apple-segmented-track inline-flex items-center gap-1 rounded-full p-1"
+            >
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -363,7 +420,7 @@ function PanelInner() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 lg:gap-2 lg:px-4 ${
                     active
                       ? "apple-segmented-active"
                       : "text-[#6E6D6A] hover:text-[#111111]"
@@ -383,9 +440,64 @@ function PanelInner() {
                 </button>
               );
             })}
-          </nav>
+            </nav>
+          </div>
         </div>
       </header>
+
+      {/* Urgent Continuous Alarm Strip — Visible on ALL Tabs While Any Pending Call Awaits */}
+      {unansweredCount > 0 && (
+        <div className="no-print mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-rose-500/40 bg-gradient-to-r from-[#220B0E] via-[#1B1210] to-[#141210] px-4 py-3 text-xs text-white shadow-xl">
+            <button
+              type="button"
+              onClick={() => setActiveTab("calls")}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            >
+              <span className="relative flex h-3 w-3 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-85" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-rose-500" />
+              </span>
+              <span className="truncate font-semibold">
+                {unansweredPendingCalls
+                  .slice(0, 3)
+                  .map((c) => c.table_label)
+                  .join(", ")}{" "}
+                çağırıyor!{" "}
+                <span className="font-normal text-white/75">
+                  {soundEnabled
+                    ? "Yanıt verilene kadar alarm çalar."
+                    : "Ses kapalı."}
+                </span>
+              </span>
+            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {activeTab !== "calls" && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("calls")}
+                  className="rounded-full bg-[#CFA566] px-3 py-1.5 text-[11px] font-bold text-[#111111] transition hover:brightness-105"
+                >
+                  Çağrıyı Aç →
+                </button>
+              )}
+              {soundEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopWaiterAlarmLoop();
+                    setSoundEnabled(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
+                >
+                  <VolumeX className="h-3 w-3" />
+                  Sustur
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">

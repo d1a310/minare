@@ -182,7 +182,8 @@ export async function listVenues(): Promise<Venue[]> {
   return readLocalStore().bundles.map((b) => b.venue);
 }
 
-export async function getVenueBundleBySlug(slug: string): Promise<VenueBundle | null> {
+export async function getVenueBundleBySlug(rawSlug: string): Promise<VenueBundle | null> {
+  const slug = rawSlug.trim().toLowerCase();
   const sb = getSupabaseClient();
   if (sb) {
     await ensureSeededInSupabase();

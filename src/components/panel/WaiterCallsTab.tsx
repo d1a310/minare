@@ -139,7 +139,7 @@ export function WaiterCallsTab({
 
   const handleTestBellOnly = () => {
     unlockAudioContext();
-    playWaiterChime();
+    playWaiterChime(true);
   };
 
   return (
@@ -154,9 +154,11 @@ export function WaiterCallsTab({
             Aktif Garson Çağrıları ({activeCalls.length})
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#686056]">
-            &ldquo;Geliyorum&rdquo; veya &ldquo;Hazırlanıyor&rdquo; tuşuna
-            bastığınızda misafirin telefonundaki canlı durum çubuğu saniyesinde
-            güncellenir.
+            Yeni bir çağrı geldiğinde garson{" "}
+            <strong>&ldquo;Geliyorum&rdquo;</strong>,{" "}
+            <strong>&ldquo;Hazırlanıyor&rdquo;</strong> veya{" "}
+            <strong>&ldquo;Tamamlandı&rdquo;</strong> tuşuna basana kadar alarm
+            tekrarlı çalar.
           </p>
         </div>
 
@@ -184,7 +186,7 @@ export function WaiterCallsTab({
             className="btn-luxury-soft inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold"
           >
             <BellRing className="h-3.5 w-3.5 text-[#9D7035]" />
-            Sesi Test Et
+            Alarmı Test Et
           </button>
 
           <button
@@ -212,7 +214,7 @@ export function WaiterCallsTab({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
           {activeCalls.map((call) => {
             const meta =
               WAITER_REQUEST_LABELS[call.request_type] ||
@@ -279,19 +281,19 @@ export function WaiterCallsTab({
                   </p>
                 )}
 
-                {/* Live Guest-Notifying Stage Actions */}
-                <div className="mt-4 flex flex-wrap gap-2">
+                {/* Live Guest-Notifying Stage Actions (crisp single-line buttons on every screen) */}
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                   {call.status !== "acknowledged" && (
                     <button
                       type="button"
                       disabled={isUpdating}
                       onClick={() => handleStatusChange(call.id, "acknowledged")}
-                      className="btn-luxury-brass inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold disabled:opacity-50"
+                      className="btn-luxury-brass inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-xs font-bold disabled:opacity-50"
                     >
-                      <Footprints className="h-3.5 w-3.5" />
+                      <Footprints className="h-3.5 w-3.5 shrink-0" />
                       {call.status === "preparing"
-                        ? "Masanıza Geliyor"
-                        : "Gördüm · Geliyorum"}
+                        ? "Masaya Geliyor"
+                        : "Geliyorum"}
                     </button>
                   )}
 
@@ -300,9 +302,9 @@ export function WaiterCallsTab({
                       type="button"
                       disabled={isUpdating}
                       onClick={() => handleStatusChange(call.id, "preparing")}
-                      className="btn-luxury-soft inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold text-orange-800 disabled:opacity-50"
+                      className="btn-luxury-soft inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-xs font-bold text-orange-800 disabled:opacity-50"
                     >
-                      <Flame className="h-3.5 w-3.5 text-orange-600" />
+                      <Flame className="h-3.5 w-3.5 shrink-0 text-orange-600" />
                       Hazırlanıyor
                     </button>
                   )}
@@ -311,9 +313,11 @@ export function WaiterCallsTab({
                     type="button"
                     disabled={isUpdating}
                     onClick={() => handleStatusChange(call.id, "resolved")}
-                    className="btn-luxury-dark inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold disabled:opacity-50"
+                    className={`btn-luxury-dark inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-xs font-bold disabled:opacity-50 ${
+                      call.status === "pending" && isOrderLike ? "col-span-2 sm:col-span-1" : ""
+                    }`}
                   >
-                    <Check className="h-3.5 w-3.5 text-[#D7AD6A]" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#D7AD6A]" />
                     {isUpdating ? "..." : "Tamamlandı"}
                   </button>
                 </div>

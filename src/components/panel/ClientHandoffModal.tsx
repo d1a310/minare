@@ -26,7 +26,7 @@ export function ClientHandoffModal({
   open,
   onClose,
 }: ClientHandoffModalProps) {
-  const [origin, setOrigin] = useState("https://minare.app");
+  const [origin, setOrigin] = useState("https://minare-blond.vercel.app");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -194,6 +194,7 @@ export function ClientHandoffModal({
             <Link
               href={`/yonetim/${venue.slug}`}
               target="_blank"
+              rel="noopener noreferrer"
               className="btn-luxury-dark flex items-center justify-center gap-1.5 rounded-full py-3 text-xs font-bold"
             >
               Müşteri Panelini Aç

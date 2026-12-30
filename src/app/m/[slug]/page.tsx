@@ -35,8 +35,8 @@ function VenueMenuInner({ slug }: { slug: string }) {
         </Link>
       </div>
 
-      {/* Mobile-first luxury frame */}
-      <div className="mx-auto min-h-dvh w-full max-w-[460px] overflow-x-clip shadow-2xl sm:min-h-[820px] sm:overflow-hidden sm:rounded-[34px] sm:border sm:border-white/15">
+      {/* Mobile-first luxury frame (overflow-x-clip keeps sticky headers working on tablet/desktop!) */}
+      <div className="mx-auto min-h-dvh w-full max-w-[460px] overflow-x-clip shadow-2xl sm:min-h-[820px] sm:rounded-[34px] sm:border sm:border-white/15">
         <GuestMenuExperience
           slug={slug}
           tableParam={masa}
@@ -52,7 +52,8 @@ export default function VenueMenuPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = use(params);
+  const { slug: rawSlug } = use(params);
+  const slug = decodeURIComponent(rawSlug).trim().toLowerCase();
   return (
     <Suspense
       fallback={
